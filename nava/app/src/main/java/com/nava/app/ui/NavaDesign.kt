@@ -1,0 +1,373 @@
+package com.nava.app.ui
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.matchParentSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.nava.app.ui.theme.LocalNavaDark
+import com.nava.app.ui.theme.LocalNavaPalette
+
+data class NavaUi(
+    val dark: Boolean,
+    val accent: Color,
+    val glow: Color,
+    val soft: Color,
+    val deep: Color,
+    val onAccent: Color,
+    val surface: Color,
+    val surface2: Color,
+    val line: Color,
+    val text: Color,
+    val muted: Color,
+    val success: Color,
+    val danger: Color,
+    val warning: Color
+)
+
+@Composable
+fun navaUi(): NavaUi {
+    val p = LocalNavaPalette.current
+    val dark = LocalNavaDark.current
+    return if (dark) {
+        NavaUi(
+            dark = true,
+            accent = p.accent,
+            glow = p.glow,
+            soft = p.accentSoft.copy(alpha = 0.18f),
+            deep = p.deep,
+            onAccent = p.onAccent,
+            surface = Color(0xFF15171D),
+            surface2 = Color(0xFF1B1E26),
+            line = Color(0xFF30343F),
+            text = Color(0xFFF6F4EF),
+            muted = Color(0xFFAEB0B9),
+            success = Color(0xFF54D19B),
+            danger = Color(0xFFFF7A8A),
+            warning = Color(0xFFFFC46B)
+        )
+    } else {
+        NavaUi(
+            dark = false,
+            accent = p.accent,
+            glow = p.glow,
+            soft = p.accentSoft.copy(alpha = 0.42f),
+            deep = p.deep,
+            onAccent = p.onAccent,
+            surface = Color(0xFFFFFFFF),
+            surface2 = Color(0xFFF6F4EF),
+            line = Color(0xFFE4DFD6),
+            text = Color(0xFF17181C),
+            muted = Color(0xFF62646C),
+            success = Color(0xFF16865F),
+            danger = Color(0xFFC53C52),
+            warning = Color(0xFFB47416)
+        )
+    }
+}
+
+@Composable
+fun NavaBackground(content: @Composable () -> Unit) {
+    val ui = navaUi()
+    val start = if (ui.dark) Color(0xFF0B0C10) else Color(0xFFFBF9F5)
+    val end = if (ui.dark) Color(0xFF11131A) else Color(0xFFF1EDE5)
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Brush.linearGradient(listOf(start, end)))
+    ) {
+        Box(
+            modifier = Modifier
+                .offset(x = 120.dp, y = (-90).dp)
+                .size(320.dp)
+                .clip(CircleShape)
+                .background(
+                    Brush.radialGradient(
+                        listOf(ui.accent.copy(alpha = if (ui.dark) 0.18f else 0.13f), Color.Transparent),
+                        radius = 320f
+                    )
+                )
+        )
+        Box(
+            modifier = Modifier
+                .offset(x = (-140).dp, y = 260.dp)
+                .size(300.dp)
+                .clip(CircleShape)
+                .background(
+                    Brush.radialGradient(
+                        listOf(ui.glow.copy(alpha = if (ui.dark) 0.10f else 0.16f), Color.Transparent),
+                        radius = 300f
+                    )
+                )
+        )
+        content()
+    }
+}
+
+@Composable
+fun NavaGlassCard(
+    modifier: Modifier = Modifier,
+    shape: RoundedCornerShape = RoundedCornerShape(24.dp),
+    tint: Color? = null,
+    padding: androidx.compose.ui.unit.Dp = 16.dp,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val ui = navaUi()
+    val gradient = if (tint != null) listOf(tint, ui.surface2) else listOf(ui.surface, ui.surface2)
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .shadow(if (ui.dark) 16.dp else 8.dp, shape, clip = false)
+            .background(Brush.linearGradient(gradient), shape)
+            .border(1.dp, ui.line.copy(alpha = if (ui.dark) 0.8f else 0.55f), shape)
+            .clip(shape)
+            .padding(padding),
+        content = content
+    )
+}
+
+@Composable
+fun NavaPill(
+    text: String,
+    color: Color,
+    modifier: Modifier = Modifier
+) {
+    val shape = RoundedCornerShape(50)
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(color.copy(alpha = 0.16f))
+            .border(1.dp, color.copy(alpha = 0.34f), shape)
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(text, color = color, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+fun NavaSectionTitle(
+    title: String,
+    action: String? = null,
+    onAction: (() -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
+    val ui = navaUi()
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier
+                    .size(width = 4.dp, height = 20.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(Brush.linearGradient(listOf(ui.accent, ui.glow)))
+            )
+            Spacer(Modifier.width(9.dp))
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = ui.text)
+        }
+        if (action != null && onAction != null) {
+            Text(
+                text = action,
+                color = ui.accent,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.clickable(onClickLabel = action, onClick = onAction)
+            )
+        }
+    }
+}
+
+@Composable
+fun NavaFab(
+    text: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val ui = navaUi()
+    val shape = RoundedCornerShape(20.dp)
+    Row(
+        modifier = modifier
+            .shadow(14.dp, shape, clip = false)
+            .clip(shape)
+            .background(Brush.linearGradient(listOf(ui.accent, ui.glow)))
+            .clickable(onClickLabel = text, onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Icon(icon, contentDescription = null, tint = ui.onAccent, modifier = Modifier.size(20.dp))
+        Text(text, color = ui.onAccent, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+    }
+}
+
+@Composable
+fun NavaProgressRing(
+    progress: Float,
+    centerText: String,
+    caption: String,
+    modifier: Modifier = Modifier
+) {
+    val ui = navaUi()
+    val animated by animateFloatAsState(
+        targetValue = progress.coerceIn(0f, 1f),
+        animationSpec = tween(800),
+        label = "nava-progress"
+    )
+
+    Box(modifier.size(104.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.matchParentSize()) {
+            val stroke = 9.dp.toPx()
+            drawArc(
+                color = ui.line,
+                startAngle = -90f,
+                sweepAngle = 360f,
+                useCenter = false,
+                style = Stroke(width = stroke)
+            )
+            if (animated > 0f) {
+                drawArc(
+                    brush = Brush.linearGradient(listOf(ui.accent, ui.glow)),
+                    startAngle = -90f,
+                    sweepAngle = 360f * animated,
+                    useCenter = false,
+                    style = Stroke(width = stroke, cap = StrokeCap.Round)
+                )
+            }
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(centerText, color = ui.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text(caption, color = ui.muted, fontSize = 10.sp)
+        }
+    }
+}
+
+@Composable
+fun NavaEmptyState(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    modifier: Modifier = Modifier
+) {
+    val ui = navaUi()
+    Column(
+        modifier = modifier.fillMaxWidth().padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Box(
+            Modifier
+                .size(74.dp)
+                .clip(CircleShape)
+                .background(ui.soft),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icon, contentDescription = null, tint = ui.accent, modifier = Modifier.size(32.dp))
+        }
+        Text(title, color = ui.text, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+        Text(subtitle, color = ui.muted, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+@Composable
+fun NavaDialogButton(
+    text: String,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    primary: Boolean = true,
+    modifier: Modifier = Modifier
+) {
+    val ui = navaUi()
+    val shape = RoundedCornerShape(16.dp)
+    val background = if (primary) {
+        Brush.linearGradient(listOf(ui.accent, ui.glow))
+    } else {
+        Brush.linearGradient(listOf(ui.surface, ui.surface2))
+    }
+
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(background)
+            .border(1.dp, if (primary) Color.Transparent else ui.line, shape)
+            .clickable(enabled = enabled, onClickLabel = text, onClick = onClick)
+            .padding(horizontal = 22.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text,
+            color = if (primary) ui.onAccent else ui.text,
+            fontWeight = FontWeight.Bold,
+            fontSize = 13.sp
+        )
+    }
+}
+
+@Composable
+fun NavaEditorDialog(
+    title: String,
+    onDismiss: () -> Unit,
+    onSave: () -> Unit,
+    saveEnabled: Boolean = true,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val ui = navaUi()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(28.dp),
+        containerColor = ui.surface2,
+        titleContentColor = ui.text,
+        textContentColor = ui.text,
+        title = {
+            Text(title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+        },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                content = content
+            )
+        },
+        confirmButton = { NavaDialogButton("ذخیره", onSave, saveEnabled) },
+        dismissButton = { NavaDialogButton("انصراف", onDismiss, primary = false) }
+    )
+}
