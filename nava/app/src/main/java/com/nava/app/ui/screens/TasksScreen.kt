@@ -2,105 +2,240 @@
 
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.nava.app.data.TaskEntity
+import com.nava.app.ui.NavaEditorDialog
+import com.nava.app.ui.NavaEmptyState
+import com.nava.app.ui.NavaFab
+import com.nava.app.ui.NavaGlassCard
+import com.nava.app.ui.NavaPill
+import com.nava.app.ui.NavaProgressRing
+import com.nava.app.ui.NavaSectionTitle
 import com.nava.app.ui.NavaViewModel
+import com.nava.app.ui.navaUi
 import com.nava.app.util.formatDateTime
 import java.util.Calendar
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TasksScreen(vm: NavaViewModel) {
+    val ui = navaUi()
     val tasks by vm.tasks.collectAsState()
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf("همه") }
     var showEditor by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<TaskEntity?>(null) }
 
+    val done = tasks.count { it.isDone }
+    val progress = if (tasks.isEmpty()) 0f else done.toFloat() / tasks.size
+    val todayRange = rememberTodayRange()
     val filtered = tasks.filter { t ->
         val q = query.trim()
         val match = q.isEmpty() || t.title.contains(q) || t.description.contains(q) || t.category.contains(q)
         val f = when (filter) {
-            "امروز" -> {
-                val cal = Calendar.getInstance()
-                val start = (cal.clone() as Calendar).apply { set(Calendar.HOUR_OF_DAY,0); set(Calendar.MINUTE,0); set(Calendar.SECOND,0); set(Calendar.MILLISECOND,0) }.timeInMillis
-                val end = start + 24L*60*60*1000
-                t.dueAt != null && t.dueAt!! in start until end
-            }
+            "امروز" -> t.dueAt != null && t.dueAt!! in todayRange
             "انجام‌شده" -> t.isDone
             "در انتظار" -> !t.isDone
             else -> true
         }
         match && f
-    }
+    }.sortedWith(compareBy<TaskEntity> { it.isDone }.thenBy { it.dueAt ?: Long.MAX_VALUE })
 
-    Scaffold(
-        floatingActionButton = { FloatingActionButton(onClick = { editing = null; showEditor = true }) { Icon(Icons.Default.Add, contentDescription = "افزودن") } }
-    ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).padding(16.dp)) {
-            Text("کارها و برنامه‌ریزی", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(12.dp))
-            OutlinedTextField(
-                value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text("جستجو در کارها...") }, leadingIcon = { Icon(Icons.Default.Search, null) },
-                singleLine = true, shape = RoundedCornerShape(16.dp)
-            )
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("همه", "امروز", "در انتظار", "انجام‌شده").forEach { f ->
-                    FilterChip(selected = filter == f, onClick = { filter = f }, label = { Text(f) })
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 96.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("کارها و برنامه", color = ui.text, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                        Text("قدم به قدم جلو برو", color = ui.muted, fontSize = 12.sp)
+                    }
+                    NavaPill("$done/${tasks.size} انجام شده", ui.accent)
                 }
             }
-            Spacer(Modifier.height(10.dp))
+
+            item {
+                NavaGlassCard {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        NavaProgressRing(progress = progress, centerText = "${(progress * 100).toInt()}%", caption = "پیشرفت")
+                        Spacer(Modifier.width(16.dp))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("امروز چقدر پیش رفتی؟", color = ui.text, fontWeight = FontWeight.Bold)
+                            Text("${tasks.size - done} کار در انتظار است", color = ui.muted, fontSize = 12.sp)
+                            NavaPill(if (progress >= 1f && tasks.isNotEmpty()) "عالی، همه کارها تمام شد" else "هر کار کوچکی حساب است", ui.accent)
+                        }
+                    }
+                }
+            }
+
+            item {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text("جستجو در کارها...", color = ui.muted, fontSize = 13.sp) },
+                    leadingIcon = { Icon(Icons.Filled.Search, null, tint = ui.muted, modifier = Modifier.size(20.dp)) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(18.dp)
+                )
+            }
+
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf("همه", "امروز", "در انتظار", "انجام‌شده").forEach { f ->
+                        FilterChip(
+                            selected = filter == f,
+                            onClick = { filter = f },
+                            label = { Text(f, fontSize = 12.sp) }
+                        )
+                    }
+                }
+            }
+
+            item { NavaSectionTitle("لیست کارها") }
+
             if (filtered.isEmpty()) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("کاری یافت نشد", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                item {
+                    NavaGlassCard {
+                        NavaEmptyState(Icons.Filled.CheckCircle, "کاری یافت نشد", "یک کار جدید اضافه کن یا فیلتر را عوض کن")
+                    }
+                }
             } else {
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(filtered, key = { it.id }) { task ->
-                        ElevatedCard(onClick = { editing = task; showEditor = true }, shape = RoundedCornerShape(18.dp)) {
-                            Row(Modifier.padding(12.dp), verticalAlignment = Alignment.Top) {
-                                Checkbox(checked = task.isDone, onCheckedChange = { vm.toggleTaskDone(task) })
-                                Column(Modifier.weight(1f)) {
-                                    Text(task.title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    if (task.description.isNotBlank()) Text(task.description, maxLines = 2, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                                    Spacer(Modifier.height(6.dp))
-                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        AssistChip(onClick = {}, label = { Text(task.priority) })
-                                        AssistChip(onClick = {}, label = { Text(task.category) })
-                                        if (task.dueAt != null) {
-                                            Icon(Icons.Default.Notifications, null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
-                                            Text(formatDateTime(task.dueAt!!), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        }
+                items(filtered, key = { it.id }) { task ->
+                    NavaGlassCard(
+                        modifier = Modifier.clickable(onClickLabel = task.title) {
+                            editing = task
+                            showEditor = true
+                        },
+                        padding = 14.dp
+                    ) {
+                        Row(verticalAlignment = Alignment.Top) {
+                            Checkbox(
+                                checked = task.isDone,
+                                onCheckedChange = { vm.toggleTaskDone(task) },
+                                modifier = Modifier.size(24.dp)
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    task.title,
+                                    color = if (task.isDone) ui.muted else ui.text,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 14.sp,
+                                    textDecoration = if (task.isDone) TextDecoration.LineThrough else null,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                if (task.description.isNotBlank()) {
+                                    Text(task.description, color = ui.muted, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                }
+                                Spacer(Modifier.height(8.dp))
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    NavaPill(task.priority, priorityColor(task.priority, ui))
+                                    Spacer(Modifier.width(6.dp))
+                                    NavaPill(task.category, ui.accent)
+                                    if (task.dueAt != null) {
+                                        Spacer(Modifier.width(6.dp))
+                                        Icon(Icons.Filled.Notifications, null, tint = ui.glow, modifier = Modifier.size(13.dp))
+                                        Text(formatDateTime(task.dueAt!!), color = ui.muted, fontSize = 10.sp)
                                     }
                                 }
-                                IconButton(onClick = { vm.deleteTask(task) }) { Icon(Icons.Default.Delete, contentDescription = "حذف") }
+                            }
+                            IconButton(onClick = { vm.deleteTask(task) }, modifier = Modifier.size(32.dp)) {
+                                Icon(Icons.Filled.Delete, null, tint = ui.muted, modifier = Modifier.size(17.dp))
                             }
                         }
                     }
                 }
             }
         }
+
+        NavaFab(
+            text = "کار جدید",
+            icon = Icons.Filled.Add,
+            onClick = { editing = null; showEditor = true },
+            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)
+        )
     }
 
     if (showEditor) {
-        TaskEditorDialog(initial = editing, onDismiss = { showEditor = false }, onSave = { vm.saveTask(it); showEditor = false })
+        TaskEditorDialog(
+            initial = editing,
+            onDismiss = { showEditor = false },
+            onSave = { vm.saveTask(it); showEditor = false }
+        )
     }
+}
+
+@Composable
+private fun priorityColor(priority: String, ui: com.nava.app.ui.NavaUi) = when (priority) {
+    "زیاد" -> ui.danger
+    "کم" -> ui.success
+    else -> ui.warning
+}
+
+@Composable
+private fun rememberTodayRange(): LongRange = remember {
+    val cal = Calendar.getInstance()
+    val start = (cal.clone() as Calendar).apply {
+        set(Calendar.HOUR_OF_DAY, 0)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
+    start until (start + 24L * 60 * 60 * 1000)
 }
 
 @Composable
@@ -115,40 +250,53 @@ private fun TaskEditorDialog(initial: TaskEntity?, onDismiss: () -> Unit, onSave
     fun pickDateTime() {
         val cal = Calendar.getInstance().apply { timeInMillis = dueAt ?: System.currentTimeMillis() }
         DatePickerDialog(context, { _, y, m, d ->
-            cal.set(Calendar.YEAR, y); cal.set(Calendar.MONTH, m); cal.set(Calendar.DAY_OF_MONTH, d)
+            cal.set(Calendar.YEAR, y)
+            cal.set(Calendar.MONTH, m)
+            cal.set(Calendar.DAY_OF_MONTH, d)
             TimePickerDialog(context, { _, h, min ->
-                cal.set(Calendar.HOUR_OF_DAY, h); cal.set(Calendar.MINUTE, min); cal.set(Calendar.SECOND, 0)
+                cal.set(Calendar.HOUR_OF_DAY, h)
+                cal.set(Calendar.MINUTE, min)
+                cal.set(Calendar.SECOND, 0)
                 dueAt = cal.timeInMillis
             }, cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE), true).show()
         }, cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH)).show()
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (initial == null) "کار جدید" else "ویرایش کار") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("عنوان") }, singleLine = true)
-                OutlinedTextField(value = desc, onValueChange = { desc = it }, label = { Text("توضیح") }, minLines = 2)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("کم", "متوسط", "زیاد").forEach { p ->
-                        FilterChip(selected = priority == p, onClick = { priority = p }, label = { Text(p) })
-                    }
-                }
-                OutlinedTextField(value = category, onValueChange = { category = it }, label = { Text("دسته‌بندی") }, singleLine = true)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { pickDateTime() }) { Text(if (dueAt == null) "انتخاب زمان یادآور" else "تغییر زمان") }
-                    if (dueAt != null) TextButton(onClick = { dueAt = null }) { Text("حذف زمان") }
-                }
-                if (dueAt != null) Text("یادآور: ${formatDateTime(dueAt!!)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+    NavaEditorDialog(
+        title = if (initial == null) "کار جدید" else "ویرایش کار",
+        onDismiss = onDismiss,
+        saveEnabled = title.isNotBlank(),
+        onSave = {
+            val base = initial ?: TaskEntity(title = "")
+            onSave(
+                base.copy(
+                    title = title.trim(),
+                    description = desc.trim(),
+                    priority = priority,
+                    category = category.trim().ifBlank { "شخصی" },
+                    dueAt = dueAt
+                )
+            )
+        }
+    ) {
+        OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("عنوان کار") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = desc, onValueChange = { desc = it }, label = { Text("توضیح") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("کم", "متوسط", "زیاد").forEach { p ->
+                FilterChip(selected = priority == p, onClick = { priority = p }, label = { Text(p, fontSize = 12.sp) })
             }
-        },
-        confirmButton = {
-            Button(onClick = {
-                val base = initial ?: TaskEntity(title = "")
-                onSave(base.copy(title = title.trim(), description = desc.trim(), priority = priority, category = category.trim().ifBlank { "شخصی" }, dueAt = dueAt))
-            }, enabled = title.isNotBlank()) { Text("ذخیره") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } }
-    )
+        }
+        OutlinedTextField(value = category, onValueChange = { category = it }, label = { Text("دسته بندی") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            androidx.compose.material3.OutlinedButton(onClick = { pickDateTime() }) {
+                Text(if (dueAt == null) "انتخاب یادآور" else "تغییر زمان")
+            }
+            if (dueAt != null) {
+                androidx.compose.material3.TextButton(onClick = { dueAt = null }) { Text("حذف زمان") }
+            }
+        }
+        if (dueAt != null) {
+            Text("یادآور: ${formatDateTime(dueAt!!)}", color = androidx.compose.material3.MaterialTheme.colorScheme.primary, fontSize = 12.sp)
+        }
+    }
 }

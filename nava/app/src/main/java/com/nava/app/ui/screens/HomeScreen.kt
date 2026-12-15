@@ -1,140 +1,358 @@
 ﻿package com.nava.app.ui.screens
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Note
-import androidx.compose.material.icons.filled.TrendingUp
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nava.app.ui.NavaEmptyState
+import com.nava.app.ui.NavaFab
+import com.nava.app.ui.NavaGlassCard
+import com.nava.app.ui.NavaPill
+import com.nava.app.ui.NavaProgressRing
+import com.nava.app.ui.NavaSectionTitle
 import com.nava.app.ui.NavaViewModel
+import com.nava.app.ui.navaUi
 import com.nava.app.util.formatDateTime
 import com.nava.app.util.tomans
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @Composable
-fun HomeScreen(vm: NavaViewModel) {
+fun HomeScreen(vm: NavaViewModel, onNavigate: (String) -> Unit) {
+    val ui = navaUi()
     val settings by vm.settings.collectAsState()
     val dash by vm.dashboard.collectAsState()
     val notes by vm.notes.collectAsState()
     val tasks by vm.tasks.collectAsState()
 
+    val name = settings.userName.ifBlank { "کاربر عزیز" }
+    val doneCount = tasks.count { it.isDone }
+    val progress = if (tasks.isEmpty()) 0f else doneCount.toFloat() / tasks.size
+    val today = rememberToday()
+
     LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp, 16.dp, 16.dp, 28.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            Spacer(Modifier.height(8.dp))
-            Text("نوا", color = MaterialTheme.colorScheme.primary, fontSize = 32.sp, fontWeight = FontWeight.Bold)
-            val name = settings.userName.ifBlank { "کاربر عزیز" }
-            Text("سلام $name 👋", style = MaterialTheme.typography.titleMedium)
-            Text("امروزت را زیبا و منظم پیش ببر", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                StatCard("یادداشت‌ها", notes.size.toString(), Icons.Default.Note, Modifier.weight(1f))
-                StatCard("کارها", tasks.count { !it.isDone }.toString(), Icons.Default.CheckCircle, Modifier.weight(1f))
-            }
-        }
-
-        item {
-            Card(
-                shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(30.dp))
+                    .background(Brush.linearGradient(listOf(ui.deep, ui.accent)))
+                    .padding(22.dp)
             ) {
-                Column(Modifier.padding(16.dp)) {
+                Box(
+                    Modifier
+                        .offset(x = (-40).dp, y = (-60).dp)
+                        .size(180.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.10f))
+                )
+                Box(
+                    Modifier
+                        .offset(x = 180.dp, y = 70.dp)
+                        .size(120.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.08f))
+                )
+                Column {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.AccountBalanceWallet, null, tint = MaterialTheme.colorScheme.primary)
-                        Spacer(Modifier.width(8.dp))
-                        Text("خلاصه مالی این ماه", fontWeight = FontWeight.SemiBold)
+                        Box(
+                            Modifier
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Color.White.copy(alpha = 0.18f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("ن", color = ui.onAccent, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        Column {
+                            Text("نوا", color = ui.onAccent, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                            Text("NAVA", color = ui.onAccent.copy(alpha = 0.7f), fontSize = 9.sp, letterSpacing = 2.sp)
+                        }
                     }
+                    Spacer(Modifier.height(18.dp))
+                    Text("سلام $name 👋", color = ui.onAccent, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(4.dp))
+                    Text("امروزت را با نوا زیبا و منظم پیش ببر", color = ui.onAccent.copy(alpha = 0.82f), fontSize = 13.sp)
                     Spacer(Modifier.height(12.dp))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        MoneyCol("درآمد", tomans(dash.monthIncome))
-                        MoneyCol("هزینه", tomans(dash.monthExpense))
-                        MoneyCol("تراز", tomans(dash.monthBalance))
-                    }
+                    NavaPill(text = today, color = ui.onAccent)
                 }
             }
         }
 
         item {
-            SectionTitle("کارهای امروز")
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                QuickAction(
+                    title = "یادداشت",
+                    icon = Icons.Filled.Note,
+                    modifier = Modifier.weight(1f),
+                    onClick = { onNavigate("notes") }
+                )
+                QuickAction(
+                    title = "کارها",
+                    icon = Icons.Filled.CheckCircle,
+                    modifier = Modifier.weight(1f),
+                    onClick = { onNavigate("tasks") }
+                )
+                QuickAction(
+                    title = "مالی",
+                    icon = Icons.Filled.AccountBalanceWallet,
+                    modifier = Modifier.weight(1f),
+                    onClick = { onNavigate("finance") }
+                )
+            }
         }
+
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                StatCard(
+                    title = "یادداشت‌ها",
+                    value = notes.size.toString(),
+                    icon = Icons.Filled.Note,
+                    modifier = Modifier.weight(1f)
+                )
+                StatCard(
+                    title = "کارهای باز",
+                    value = tasks.count { !it.isDone }.toString(),
+                    icon = Icons.Filled.CheckCircle,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+
+        item {
+            NavaGlassCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(ui.soft),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Filled.AccountBalanceWallet, null, tint = ui.accent, modifier = Modifier.size(20.dp))
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("خلاصه مالی این ماه", color = ui.text, fontWeight = FontWeight.Bold)
+                        Text("گزارش جریان پول این ماه", color = ui.muted, fontSize = 11.sp)
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    MoneyCol("درآمد", tomans(dash.monthIncome), ui.success)
+                    MoneyCol("هزینه", tomans(dash.monthExpense), ui.danger)
+                    MoneyCol("تراز", tomans(dash.monthBalance), ui.accent)
+                }
+                Spacer(Modifier.height(12.dp))
+                val ratio = if (dash.monthIncome <= 0) 0f else (dash.monthExpense.toFloat() / dash.monthIncome).coerceIn(0f, 1f)
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(ui.line.copy(alpha = 0.5f))
+                ) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth(ratio)
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Brush.linearGradient(listOf(ui.accent, ui.glow)))
+                    )
+                }
+            }
+        }
+
+        item {
+            NavaGlassCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    NavaProgressRing(progress = progress, centerText = "${(progress * 100).toInt()}%", caption = "پیشرفت")
+                    Spacer(Modifier.width(16.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("پیشرفت کارها", color = ui.text, fontWeight = FontWeight.Bold, style = androidx.compose.material3.MaterialTheme.typography.titleMedium)
+                        Spacer(Modifier.height(6.dp))
+                        Text("$doneCount انجام شده از ${tasks.size} کار", color = ui.muted, fontSize = 12.sp)
+                        Spacer(Modifier.height(10.dp))
+                        NavaPill("هر قدم کوچک ارزشمند است", ui.accent)
+                    }
+                }
+            }
+        }
+
+        item { NavaSectionTitle("کارهای امروز", action = "همه کارها", onAction = { onNavigate("tasks") }) }
         if (dash.todayTasks.isEmpty()) {
-            item { EmptyHint("برای امروز کاری ثبت نشده است.") }
+            item {
+                NavaGlassCard {
+                    NavaEmptyState(Icons.Filled.CheckCircle, "کاری برای امروز ثبت نشده", "یک کار جدید بساز تا یادآورش شویم")
+                }
+            }
         } else {
             items(dash.todayTasks, key = { "t${it.id}" }) { task ->
-                ElevatedCard(shape = RoundedCornerShape(16.dp)) {
-                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(8.dp).clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.primary))
+                NavaGlassCard(
+                    modifier = Modifier.clickable(onClickLabel = task.title) { onNavigate("tasks") },
+                    padding = 14.dp
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            Modifier
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(ui.accent.copy(alpha = 0.14f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Filled.CheckCircle, null, tint = ui.accent, modifier = Modifier.size(19.dp))
+                        }
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(task.title, fontWeight = FontWeight.Medium)
-                            task.dueAt?.let { Text(formatDateTime(it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                            Text(task.title, color = ui.text, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            task.dueAt?.let { Text(formatDateTime(it), color = ui.muted, fontSize = 11.sp) }
                         }
-                        AssistChip(onClick = {}, label = { Text(task.priority) })
+                        NavaPill(task.priority, priorityColor(task.priority, ui))
                     }
                 }
             }
         }
 
-        item { SectionTitle("یادداشت‌های اخیر") }
+        item { NavaSectionTitle("یادداشت‌های اخیر", action = "همه یادداشت‌ها", onAction = { onNavigate("notes") }) }
         if (dash.recentNotes.isEmpty()) {
-            item { EmptyHint("هنوز یادداشتی ثبت نشده است.") }
+            item {
+                NavaGlassCard {
+                    NavaEmptyState(Icons.Filled.Note, "هنوز یادداشتی نداری", "اولین یادداشتت را بنویس")
+                }
+            }
         } else {
             items(dash.recentNotes, key = { "n${it.id}" }) { note ->
-                ElevatedCard(shape = RoundedCornerShape(16.dp)) {
-                    Column(Modifier.padding(14.dp)) {
-                        Text(note.title.ifBlank { "بدون عنوان" }, fontWeight = FontWeight.Medium)
-                        if (note.content.isNotBlank()) Text(note.content, maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                NavaGlassCard(
+                    modifier = Modifier.clickable(onClickLabel = note.title) { onNavigate("notes") },
+                    padding = 14.dp
+                ) {
+                    Row(verticalAlignment = Alignment.Top) {
+                        Box(
+                            Modifier
+                                .size(width = 4.dp, height = 42.dp)
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(Brush.linearGradient(listOf(ui.accent, ui.glow)))
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(note.title.ifBlank { "بدون عنوان" }, color = ui.text, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (note.content.isNotBlank()) {
+                                Text(note.content, color = ui.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
                     }
                 }
             }
         }
-
-        item { Spacer(Modifier.height(20.dp)) }
     }
 }
 
 @Composable
-private fun StatCard(title: String, value: String, icon: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier = Modifier) {
-    ElevatedCard(modifier = modifier, shape = RoundedCornerShape(20.dp)) {
-        Column(Modifier.padding(16.dp)) {
-            Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.height(10.dp))
-            Text(value, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-            Text(title, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+private fun QuickAction(title: String, icon: ImageVector, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val ui = navaUi()
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(20.dp))
+            .background(ui.surface.copy(alpha = 0.85f))
+            .clickable(onClickLabel = title, onClick = onClick)
+            .padding(vertical = 14.dp, horizontal = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Box(
+            Modifier
+                .size(42.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(Brush.linearGradient(listOf(ui.accent.copy(alpha = 0.28f), ui.glow.copy(alpha = 0.10f)))),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icon, null, tint = ui.accent, modifier = Modifier.size(21.dp))
+        }
+        Text(title, color = ui.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun StatCard(title: String, value: String, icon: ImageVector, modifier: Modifier = Modifier) {
+    val ui = navaUi()
+    NavaGlassCard(modifier = modifier, padding = 14.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(ui.accent.copy(alpha = 0.14f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(icon, null, tint = ui.accent, modifier = Modifier.size(18.dp))
+            }
+            Spacer(Modifier.width(8.dp))
+            Column {
+                Text(value, color = ui.text, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                Text(title, color = ui.muted, fontSize = 11.sp)
+            }
         }
     }
 }
 
 @Composable
-private fun MoneyCol(label: String, value: String) {
+private fun MoneyCol(label: String, value: String, color: Color) {
+    val ui = navaUi()
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(label, color = ui.muted, fontSize = 11.sp)
         Spacer(Modifier.height(4.dp))
-        Text(value, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+        Text(value, color = color, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
 
 @Composable
-private fun SectionTitle(text: String) {
-    Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+private fun priorityColor(priority: String, ui: com.nava.app.ui.NavaUi): Color = when (priority) {
+    "زیاد" -> ui.danger
+    "کم" -> ui.success
+    else -> ui.warning
 }
 
 @Composable
-private fun EmptyHint(text: String) {
-    Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+private fun rememberToday(): String = remember {
+    SimpleDateFormat("EEEE، d MMMM", Locale("fa", "IR")).format(Date())
 }

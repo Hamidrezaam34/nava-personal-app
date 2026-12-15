@@ -1,27 +1,70 @@
 ﻿package com.nava.app.ui.screens
 
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.filled.TrendingDown
+import androidx.compose.material.icons.filled.TrendingUp
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.nava.app.data.AccountEntity
 import com.nava.app.data.TransactionEntity
+import com.nava.app.ui.NavaEditorDialog
+import com.nava.app.ui.NavaEmptyState
+import com.nava.app.ui.NavaFab
+import com.nava.app.ui.NavaGlassCard
+import com.nava.app.ui.NavaPill
+import com.nava.app.ui.NavaSectionTitle
 import com.nava.app.ui.NavaViewModel
+import com.nava.app.ui.navaUi
 import com.nava.app.util.formatDate
 import com.nava.app.util.tomans
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FinanceScreen(vm: NavaViewModel) {
+    val ui = navaUi()
     val accounts by vm.accounts.collectAsState()
     val txs by vm.transactions.collectAsState()
     var showTxEditor by remember { mutableStateOf(false) }
@@ -31,66 +74,217 @@ fun FinanceScreen(vm: NavaViewModel) {
     var filterAccountId by remember { mutableStateOf<Long?>(null) }
 
     val filtered = txs.filter { filterAccountId == null || it.accountId == filterAccountId }
+        .sortedByDescending { it.date }
     val income = filtered.filter { it.type == "درآمد" }.sumOf { it.amount }
     val expense = filtered.filter { it.type == "هزینه" }.sumOf { it.amount }
+    val balance = income - expense
 
-    Scaffold(
-        floatingActionButton = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.End) {
-                SmallFloatingActionButton(onClick = { editingAccount = null; showAccountEditor = true }, containerColor = MaterialTheme.colorScheme.secondaryContainer) {
-                    Text("حساب")
-                }
-                FloatingActionButton(onClick = { editingTx = null; showTxEditor = true }) { Icon(Icons.Default.Add, contentDescription = "افزودن تراکنش") }
-            }
-        }
-    ) { padding ->
+    Box(Modifier.fillMaxSize()) {
         LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 110.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item {
-                Text("مالی", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
-                Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))) {
-                    Row(Modifier.padding(16.dp).fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        MoneyCol("درآمد", tomans(income))
-                        MoneyCol("هزینه", tomans(expense))
-                        MoneyCol("تراز", tomans(income - expense))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("مالی من", color = ui.text, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                        Text("همه حساب‌ها زیر یک سقف", color = ui.muted, fontSize = 12.sp)
                     }
+                    NavaPill("${accounts.size} حساب", ui.accent)
                 }
             }
+
             item {
-                Spacer(Modifier.height(4.dp))
-                Text("حساب‌ها", fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    FilterChip(selected = filterAccountId == null, onClick = { filterAccountId = null }, label = { Text("همه") })
-                }
-                Spacer(Modifier.height(6.dp))
-                FlowRowAccounts(accounts = accounts, selected = filterAccountId, onSelect = { filterAccountId = it }, onEdit = { editingAccount = it; showAccountEditor = true }, onDelete = { vm.deleteAccount(it) })
-            }
-            item { Text("تراکنش‌ها", fontWeight = FontWeight.SemiBold) }
-            if (filtered.isEmpty()) {
-                item { Text("تراکنشی ثبت نشده است.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            } else {
-                items(filtered, key = { it.id }) { tx ->
-                    val accName = accounts.find { it.id == tx.accountId }?.name ?: "حساب"
-                    ElevatedCard(onClick = { editingTx = tx; showTxEditor = true }, shape = RoundedCornerShape(16.dp)) {
-                        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text("${tx.type} - ${tx.category}", fontWeight = FontWeight.Medium)
-                                Text("$accName • ${formatDate(tx.date)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                if (tx.note.isNotBlank()) Text(tx.note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(30.dp))
+                        .background(Brush.linearGradient(listOf(ui.deep, ui.accent)))
+                        .padding(22.dp)
+                ) {
+                    Box(
+                        Modifier
+                            .offset(x = 160.dp, y = (-70).dp)
+                            .size(170.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.10f))
+                    )
+                    Column {
+                        Text("تراز دوره", color = ui.onAccent.copy(alpha = 0.78f), fontSize = 12.sp)
+                        Spacer(Modifier.height(6.dp))
+                        Text(tomans(balance), color = ui.onAccent, fontSize = 25.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Spacer(Modifier.height(18.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Box(
+                                Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(Color.White.copy(alpha = 0.16f))
+                                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Icon(Icons.Filled.TrendingUp, null, tint = ui.onAccent, modifier = Modifier.size(14.dp))
+                                    Text("درآمد ${tomans(income)}", color = ui.onAccent, fontSize = 10.sp)
+                                }
                             }
-                            Column(horizontalAlignment = Alignment.End) {
-                                Text(tomans(tx.amount), color = if (tx.type == "درآمد") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
-                                IconButton(onClick = { vm.deleteTx(tx) }) { Icon(Icons.Default.Delete, contentDescription = "حذف") }
+                            Box(
+                                Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(Color.White.copy(alpha = 0.16f))
+                                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Icon(Icons.Filled.TrendingDown, null, tint = ui.onAccent, modifier = Modifier.size(14.dp))
+                                    Text("هزینه ${tomans(expense)}", color = ui.onAccent, fontSize = 10.sp)
+                                }
                             }
                         }
                     }
                 }
             }
-            item { Spacer(Modifier.height(60.dp)) }
+
+            item { NavaSectionTitle("حساب‌ها") }
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    FilterChip(
+                        selected = filterAccountId == null,
+                        onClick = { filterAccountId = null },
+                        label = { Text("همه حساب‌ها", fontSize = 12.sp) }
+                    )
+                    accounts.forEach { acc ->
+                        FilterChip(
+                            selected = filterAccountId == acc.id,
+                            onClick = { filterAccountId = if (filterAccountId == acc.id) null else acc.id },
+                            label = { Text(acc.name, fontSize = 12.sp) }
+                        )
+                    }
+                }
+            }
+            items(accounts, key = { "a${it.id}" }) { acc ->
+                NavaGlassCard(
+                    padding = 12.dp,
+                    modifier = Modifier.clickable(onClickLabel = acc.name) {
+                        filterAccountId = if (filterAccountId == acc.id) null else acc.id
+                    }
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            Modifier
+                                .size(40.dp)
+                                .clip(RoundedCornerShape(13.dp))
+                                .background(if (filterAccountId == acc.id) ui.accent else ui.soft),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Filled.AccountBalanceWallet,
+                                null,
+                                tint = if (filterAccountId == acc.id) ui.onAccent else ui.accent,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(acc.name, color = ui.text, fontWeight = FontWeight.SemiBold)
+                            Text(acc.type, color = ui.muted, fontSize = 11.sp)
+                        }
+                        IconButton(onClick = { editingAccount = acc; showAccountEditor = true }, modifier = Modifier.size(32.dp)) {
+                            Text("ویرایش", color = ui.accent, fontSize = 11.sp)
+                        }
+                        IconButton(onClick = { vm.deleteAccount(acc) }, modifier = Modifier.size(32.dp)) {
+                            Icon(Icons.Filled.Delete, null, tint = ui.muted, modifier = Modifier.size(17.dp))
+                        }
+                    }
+                }
+            }
+
+            item { Spacer(Modifier.height(2.dp)) }
+            item { NavaSectionTitle("تراکنش‌ها") }
+            if (filtered.isEmpty()) {
+                item {
+                    NavaGlassCard {
+                        NavaEmptyState(Icons.Filled.AccountBalanceWallet, "تراکنشی ثبت نشده", "اولین درآمد یا هزینه را وارد کن")
+                    }
+                }
+            } else {
+                items(filtered, key = { it.id }) { tx ->
+                    val accName = accounts.find { it.id == tx.accountId }?.name ?: "حساب"
+                    val isIncome = tx.type == "درآمد"
+                    val amountColor = if (isIncome) ui.success else ui.danger
+                    NavaGlassCard(
+                        padding = 13.dp,
+                        modifier = Modifier.clickable(onClickLabel = tx.category) {
+                            editingTx = tx
+                            showTxEditor = true
+                        }
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .background(amountColor.copy(alpha = 0.14f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    if (isIncome) Icons.Filled.TrendingUp else Icons.Filled.TrendingDown,
+                                    null,
+                                    tint = amountColor,
+                                    modifier = Modifier.size(19.dp)
+                                )
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(tx.category.ifBlank { "عمومی" }, color = ui.text, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text("$accName • ${formatDate(tx.date)}", color = ui.muted, fontSize = 11.sp)
+                                if (tx.note.isNotBlank()) {
+                                    Text(tx.note, color = ui.muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text(tomans(tx.amount), color = amountColor, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                IconButton(onClick = { vm.deleteTx(tx) }, modifier = Modifier.size(28.dp)) {
+                                    Icon(Icons.Filled.Delete, null, tint = ui.muted, modifier = Modifier.size(15.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalAlignment = Alignment.End
+        ) {
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = ui.surface2,
+                shadowElevation = 10.dp,
+                modifier = Modifier.clickable(onClickLabel = "حساب جدید") {
+                    editingAccount = null
+                    showAccountEditor = true
+                }
+            ) {
+                Row(
+                    Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(Icons.Filled.AccountBalanceWallet, null, tint = ui.accent, modifier = Modifier.size(17.dp))
+                    Text("حساب جدید", color = ui.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+            NavaFab(
+                text = "تراکنش",
+                icon = Icons.Filled.Add,
+                onClick = { editingTx = null; showTxEditor = true }
+            )
         }
     }
 
@@ -112,37 +306,6 @@ fun FinanceScreen(vm: NavaViewModel) {
 }
 
 @Composable
-private fun FlowRowAccounts(
-    accounts: List<AccountEntity>,
-    selected: Long?,
-    onSelect: (Long?) -> Unit,
-    onEdit: (AccountEntity) -> Unit,
-    onDelete: (AccountEntity) -> Unit
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        accounts.forEach { acc ->
-            ElevatedCard(shape = RoundedCornerShape(14.dp)) {
-                Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    FilterChip(selected = selected == acc.id, onClick = { onSelect(if (selected == acc.id) null else acc.id) }, label = { Text("${acc.name} (${acc.type})") })
-                    Spacer(Modifier.weight(1f))
-                    TextButton(onClick = { onEdit(acc) }) { Text("ویرایش") }
-                    IconButton(onClick = { onDelete(acc) }) { Icon(Icons.Default.Delete, contentDescription = "حذف حساب") }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun MoneyCol(label: String, value: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(4.dp))
-        Text(value, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
-    }
-}
-
-@Composable
 private fun TransactionEditorDialog(
     initial: TransactionEntity?,
     accounts: List<AccountEntity>,
@@ -155,64 +318,77 @@ private fun TransactionEditorDialog(
     var note by remember { mutableStateOf(initial?.note ?: "") }
     var accountId by remember { mutableStateOf(initial?.accountId ?: accounts.firstOrNull()?.id ?: 0L) }
     val date = remember { mutableStateOf(initial?.date ?: System.currentTimeMillis()) }
+    val amount = amountText.toLongOrNull() ?: 0L
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (initial == null) "تراکنش جدید" else "ویرایش تراکنش") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("هزینه", "درآمد").forEach { t ->
-                        FilterChip(selected = type == t, onClick = { type = t }, label = { Text(t) })
+    NavaEditorDialog(
+        title = if (initial == null) "تراکنش جدید" else "ویرایش تراکنش",
+        onDismiss = onDismiss,
+        saveEnabled = amount > 0 && accountId != 0L,
+        onSave = {
+            val base = initial ?: TransactionEntity(accountId = accountId, type = type, amount = amount, category = category)
+            onSave(
+                base.copy(
+                    accountId = accountId,
+                    type = type,
+                    amount = amount,
+                    category = category.trim().ifBlank { "عمومی" },
+                    note = note.trim(),
+                    date = date.value
+                )
+            )
+        }
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("هزینه", "درآمد").forEach { t ->
+                FilterChip(selected = type == t, onClick = { type = t }, label = { Text(t, fontSize = 12.sp) })
+            }
+        }
+        OutlinedTextField(
+            value = amountText,
+            onValueChange = { amountText = it.filter { c -> c.isDigit() } },
+            label = { Text("مبلغ (تومان)") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        OutlinedTextField(value = category, onValueChange = { category = it }, label = { Text("دسته بندی") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = note, onValueChange = { note = it }, label = { Text("توضیح") }, modifier = Modifier.fillMaxWidth())
+        if (accounts.isNotEmpty()) {
+            Text("انتخاب حساب:", color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                accounts.forEach { a ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = accountId == a.id, onClick = { accountId = a.id })
+                        Text(a.name, fontSize = 12.sp)
                     }
-                }
-                OutlinedTextField(value = amountText, onValueChange = { amountText = it.filter { c -> c.isDigit() } }, label = { Text("مبلغ (تومان)") }, singleLine = true)
-                OutlinedTextField(value = category, onValueChange = { category = it }, label = { Text("دسته‌بندی") }, singleLine = true)
-                OutlinedTextField(value = note, onValueChange = { note = it }, label = { Text("توضیح") })
-                if (accounts.isNotEmpty()) {
-                    Text("حساب:", style = MaterialTheme.typography.bodySmall)
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        accounts.forEach { a ->
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                RadioButton(selected = accountId == a.id, onClick = { accountId = a.id })
-                                Text(a.name)
-                            }
-                        }
-                    }
-                } else {
-                    Text("ابتدا یک حساب بسازید.", color = MaterialTheme.colorScheme.error)
                 }
             }
-        },
-        confirmButton = {
-            Button(onClick = {
-                val amount = amountText.toLongOrNull() ?: 0L
-                val base = initial ?: TransactionEntity(accountId = accountId, type = type, amount = amount, category = category)
-                onSave(base.copy(accountId = accountId, type = type, amount = amount, category = category.trim().ifBlank { "عمومی" }, note = note.trim(), date = date.value))
-            }, enabled = (amountText.toLongOrNull() ?: 0L) > 0 && accountId != 0L) { Text("ذخیره") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } }
-    )
+        } else {
+            Text("ابتدا یک حساب بسازید.", color = androidx.compose.material3.MaterialTheme.colorScheme.error, fontSize = 12.sp)
+        }
+    }
 }
 
 @Composable
 private fun AccountEditorDialog(initial: AccountEntity?, onDismiss: () -> Unit, onSave: (AccountEntity) -> Unit) {
     var name by remember { mutableStateOf(initial?.name ?: "") }
     var type by remember { mutableStateOf(initial?.type ?: "نقد") }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (initial == null) "حساب جدید" else "ویرایش حساب") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("نام حساب (مثلاً نقد، کارت بانکی)") }, singleLine = true)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("نقد", "کارت", "بانک").forEach { t ->
-                        FilterChip(selected = type == t, onClick = { type = t }, label = { Text(t) })
-                    }
-                }
+
+    NavaEditorDialog(
+        title = if (initial == null) "حساب جدید" else "ویرایش حساب",
+        onDismiss = onDismiss,
+        saveEnabled = name.isNotBlank(),
+        onSave = {
+            onSave((initial ?: AccountEntity(name = name, type = type)).copy(name = name.trim(), type = type))
+        }
+    ) {
+        OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("نام حساب") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("نقد", "کارت", "بانک").forEach { t ->
+                FilterChip(selected = type == t, onClick = { type = t }, label = { Text(t, fontSize = 12.sp) })
             }
-        },
-        confirmButton = { Button(onClick = { onSave((initial ?: AccountEntity(name = name, type = type)).copy(name = name.trim(), type = type)) }, enabled = name.isNotBlank()) { Text("ذخیره") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } }
-    )
+        }
+    }
 }
