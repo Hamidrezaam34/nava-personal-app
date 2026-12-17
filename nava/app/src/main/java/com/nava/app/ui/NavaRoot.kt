@@ -1,5 +1,6 @@
 ﻿package com.nava.app.ui
 
+import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -29,6 +30,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -41,6 +43,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -63,6 +67,11 @@ sealed class Dest(val route: String, val label: String, val icon: ImageVector) {
 fun NavaRoot(vm: NavaViewModel) {
     val settings by vm.settings.collectAsState()
     val unlocked by vm.unlocked.collectAsState()
+    val feedback = rememberNavaFeedback()
+
+    LaunchedEffect(settings.soundEnabled) {
+        NavaFxSettings.soundEnabled = settings.soundEnabled
+    }
 
     if (settings.pinEnabled && !unlocked) {
         PinLockScreen(onUnlock = { pin -> vm.tryUnlock(pin) })
@@ -114,8 +123,26 @@ fun NavaRoot(vm: NavaViewModel) {
             ) {
                 composable(Dest.Home.route) { HomeScreen(vm, onNavigate = navigate) }
                 composable(Dest.Notes.route) { NotesScreen(vm) }
+                composable(
+                    route = Dest.Notes.route + "?add={add}",
+                    arguments = listOf(navArgument("add") { type = NavType.StringType; defaultValue = "0" })
+                ) { entry ->
+                    NotesScreen(vm, startAdd = entry.arguments?.getString("add") == "1")
+                }
                 composable(Dest.Tasks.route) { TasksScreen(vm) }
+                composable(
+                    route = Dest.Tasks.route + "?add={add}",
+                    arguments = listOf(navArgument("add") { type = NavType.StringType; defaultValue = "0" })
+                ) { entry ->
+                    TasksScreen(vm, startAdd = entry.arguments?.getString("add") == "1")
+                }
                 composable(Dest.Finance.route) { FinanceScreen(vm) }
+                composable(
+                    route = Dest.Finance.route + "?add={add}",
+                    arguments = listOf(navArgument("add") { type = NavType.StringType; defaultValue = "0" })
+                ) { entry ->
+                    FinanceScreen(vm, startAdd = entry.arguments?.getString("add") == "1")
+                }
                 composable(Dest.Settings.route) { SettingsScreen(vm) }
             }
         }
@@ -125,6 +152,7 @@ fun NavaRoot(vm: NavaViewModel) {
 @Composable
 private fun NavaBottomBar(nav: NavHostController, navigate: (String) -> Unit) {
     val ui = navaUi()
+    val feedback = rememberNavaFeedback()
     val backStack by nav.currentBackStackEntryAsState()
     val current = backStack?.destination?.route
 
@@ -143,7 +171,7 @@ private fun NavaBottomBar(nav: NavHostController, navigate: (String) -> Unit) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Dest.all.forEach { dest ->
-                val selected = current == dest.route
+                val selected = current == dest.route || current?.startsWith(dest.route + "?") == true
                 val itemShape = RoundedCornerShape(22.dp)
                 Column(
                     modifier = Modifier
@@ -161,7 +189,10 @@ private fun NavaBottomBar(nav: NavHostController, navigate: (String) -> Unit) {
                                 Modifier.background(Color.Transparent, itemShape)
                             }
                         )
-                        .clickable(onClickLabel = dest.label) { navigate(dest.route) }
+                        .clickable(onClickLabel = dest.label) {
+                            feedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                            navigate(dest.route)
+                        }
                         .padding(horizontal = 4.dp, vertical = 7.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center

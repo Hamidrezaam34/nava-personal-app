@@ -30,14 +30,20 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Note
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -50,6 +56,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nava.app.ui.theme.LocalNavaDark
@@ -242,7 +249,7 @@ fun NavaFab(
             .shadow(14.dp, shape, clip = false)
             .clip(shape)
             .background(Brush.linearGradient(listOf(ui.accent, ui.glow)))
-            .clickable(onClickLabel = text, onClick = onClick)
+            .navaPress(onClickLabel = text, onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -306,17 +313,58 @@ fun NavaEmptyState(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Box(
-            Modifier
-                .size(74.dp)
-                .clip(CircleShape)
-                .background(ui.soft),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(icon, contentDescription = null, tint = ui.accent, modifier = Modifier.size(32.dp))
+        Box(Modifier.size(112.dp), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier
+                    .size(112.dp)
+                    .clip(CircleShape)
+                    .background(ui.accent.copy(alpha = 0.07f))
+            )
+            Box(
+                Modifier
+                    .size(92.dp)
+                    .clip(CircleShape)
+                    .border(1.dp, ui.accent.copy(alpha = 0.22f), CircleShape)
+            )
+            Box(
+                Modifier
+                    .size(72.dp)
+                    .clip(CircleShape)
+                    .background(Brush.linearGradient(listOf(ui.accent.copy(alpha = 0.26f), ui.glow.copy(alpha = 0.10f)))),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(icon, contentDescription = null, tint = ui.accent, modifier = Modifier.size(30.dp))
+            }
+            Box(
+                Modifier
+                    .offset(x = 42.dp, y = (-34).dp)
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(ui.glow.copy(alpha = 0.75f))
+            )
+            Box(
+                Modifier
+                    .offset(x = (-38).dp, y = 32.dp)
+                    .size(5.dp)
+                    .clip(CircleShape)
+                    .background(ui.accent.copy(alpha = 0.55f))
+            )
         }
-        Text(title, color = ui.text, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-        Text(subtitle, color = ui.muted, style = MaterialTheme.typography.bodySmall)
+        Text(
+            title,
+            color = ui.text,
+            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.titleMedium,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Text(
+            subtitle,
+            color = ui.muted,
+            style = MaterialTheme.typography.bodySmall,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }
 
@@ -341,7 +389,7 @@ fun NavaDialogButton(
             .clip(shape)
             .background(background)
             .border(1.dp, if (primary) Color.Transparent else ui.line, shape)
-            .clickable(enabled = enabled, onClickLabel = text, onClick = onClick)
+            .navaPress(enabled = enabled, onClickLabel = text, onClick = onClick)
             .padding(horizontal = 22.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {

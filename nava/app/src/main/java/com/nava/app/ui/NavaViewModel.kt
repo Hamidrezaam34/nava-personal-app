@@ -70,6 +70,7 @@ class NavaViewModel(private val container: AppContainer) : ViewModel() {
     fun setDarkMode(v: Boolean) = viewModelScope.launch { repo.settings.setDarkMode(v) }
     fun setAccent(key: String) = viewModelScope.launch { repo.settings.setAccent(key) }
     fun setUserName(name: String) = viewModelScope.launch { repo.settings.setUserName(name) }
+    fun setSound(enabled: Boolean) = viewModelScope.launch { repo.settings.setSound(enabled) }
     fun setPin(enabled: Boolean, pin: String) = viewModelScope.launch {
         repo.settings.setPin(enabled, pin)
         if (!enabled) _unlocked.value = true
