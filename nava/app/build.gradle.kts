@@ -19,6 +19,15 @@ android {
         vectorDrawables { useSupportLibrary = true }
     }
 
+    signingConfigs {
+        create("sharedDebug") {
+            storeFile = rootProject.file("keystore/nava-debug.keystore")
+            storePassword = "android"
+            keyAlias = "nava-debug"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
@@ -28,7 +37,7 @@ android {
             )
         }
         debug {
-            // debug APK for easy download
+            signingConfig = signingConfigs.getByName("sharedDebug")
         }
     }
     compileOptions {
