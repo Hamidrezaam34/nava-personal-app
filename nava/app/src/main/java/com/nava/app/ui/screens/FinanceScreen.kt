@@ -84,11 +84,19 @@ fun FinanceScreen(vm: NavaViewModel) {
     var pendingDeleteAccount by remember { mutableStateOf<AccountEntity?>(null) }
     var toast by remember { mutableStateOf<String?>(null) }
 
-    val filtered = txs.filter { filterAccountId == null || it.accountId == filterAccountId }
-        .sortedByDescending { it.date }
-    val income = filtered.filter { it.type == "درآمد" }.sumOf { it.amount }
-    val expense = filtered.filter { it.type == "هزینه" }.sumOf { it.amount }
-    val balance = income - expense
+    val accountNames = remember(accounts) { accounts.associateBy({ it.id }) { it.name } }
+    val filtered = remember(txs, filterAccountId) {
+        txs.filter { filterAccountId == null || it.accountId == filterAccountId }
+            .sortedByDescending { it.date }
+    }
+    val summary = remember(filtered) {
+        val inc = filtered.filter { it.type == "درآمد" }.sumOf { it.amount }
+        val exp = filtered.filter { it.type == "هزینه" }.sumOf { it.amount }
+        Triple(inc, exp, inc - exp)
+    }
+    val income = summary.first
+    val expense = summary.second
+    val balance = summary.third
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
@@ -175,10 +183,6 @@ fun FinanceScreen(vm: NavaViewModel) {
                 }
             }
             items(accounts, key = { "a${it.id}" }) { acc ->
-                AnimatedVisibility(
-                    visible = true,
-                    enter = fadeIn(tween(300)) + slideInVertically(initialOffsetY = { it / 12 }, animationSpec = tween(300))
-                ) {
                 NavaGlassCard(
                     padding = 12.dp,
                     modifier = Modifier.clickable(onClickLabel = acc.name) {
@@ -213,7 +217,6 @@ fun FinanceScreen(vm: NavaViewModel) {
                         }
                     }
                 }
-                }
             }
 
             item { Spacer(Modifier.height(2.dp)) }
@@ -226,13 +229,9 @@ fun FinanceScreen(vm: NavaViewModel) {
                 }
             } else {
                 items(filtered, key = { it.id }) { tx ->
-                    val accName = accounts.find { it.id == tx.accountId }?.name ?: "حساب"
+                    val accName = accountNames[tx.accountId] ?: "حساب"
                     val isIncome = tx.type == "درآمد"
                     val amountColor = if (isIncome) ui.success else ui.danger
-                    AnimatedVisibility(
-                        visible = true,
-                        enter = fadeIn(tween(300)) + slideInVertically(initialOffsetY = { it / 12 }, animationSpec = tween(300))
-                    ) {
                     NavaGlassCard(
                         padding = 13.dp,
                         modifier = Modifier.clickable(onClickLabel = tx.category) {
@@ -270,7 +269,6 @@ fun FinanceScreen(vm: NavaViewModel) {
                                 }
                             }
                         }
-                    }
                     }
                 }
             }

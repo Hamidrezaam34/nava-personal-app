@@ -81,20 +81,22 @@ fun TasksScreen(vm: NavaViewModel) {
     var pendingDelete by remember { mutableStateOf<TaskEntity?>(null) }
     var toast by remember { mutableStateOf<String?>(null) }
 
-    val done = tasks.count { it.isDone }
+    val done = remember(tasks) { tasks.count { it.isDone } }
     val progress = if (tasks.isEmpty()) 0f else done.toFloat() / tasks.size
     val todayRange = rememberTodayRange()
-    val filtered = tasks.filter { t ->
+    val filtered = remember(tasks, query, filter, todayRange) {
         val q = query.trim()
-        val match = q.isEmpty() || t.title.contains(q) || t.description.contains(q) || t.category.contains(q)
-        val f = when (filter) {
-            "امروز" -> t.dueAt != null && t.dueAt!! in todayRange
-            "انجام‌شده" -> t.isDone
-            "در انتظار" -> !t.isDone
-            else -> true
-        }
-        match && f
-    }.sortedWith(compareBy<TaskEntity> { it.isDone }.thenBy { it.dueAt ?: Long.MAX_VALUE })
+        tasks.filter { t ->
+            val match = q.isEmpty() || t.title.contains(q) || t.description.contains(q) || t.category.contains(q)
+            val f = when (filter) {
+                "امروز" -> t.dueAt != null && t.dueAt!! in todayRange
+                "انجام‌شده" -> t.isDone
+                "در انتظار" -> !t.isDone
+                else -> true
+            }
+            match && f
+        }.sortedWith(compareBy<TaskEntity> { it.isDone }.thenBy { it.dueAt ?: Long.MAX_VALUE })
+    }
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
@@ -163,10 +165,6 @@ fun TasksScreen(vm: NavaViewModel) {
                 }
             } else {
                 items(filtered, key = { it.id }) { task ->
-                    AnimatedVisibility(
-                        visible = true,
-                        enter = fadeIn(tween(320)) + slideInVertically(initialOffsetY = { it / 10 }, animationSpec = tween(320))
-                    ) {
                     NavaGlassCard(
                         modifier = Modifier.clickable(onClickLabel = task.title) {
                             editing = task
@@ -210,7 +208,6 @@ fun TasksScreen(vm: NavaViewModel) {
                                 Icon(Icons.Filled.Delete, null, tint = ui.danger, modifier = Modifier.size(17.dp))
                             }
                         }
-                    }
                     }
                 }
             }

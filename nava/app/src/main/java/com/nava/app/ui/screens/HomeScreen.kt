@@ -61,7 +61,9 @@ fun HomeScreen(vm: NavaViewModel, onNavigate: (String) -> Unit) {
     val tasks by vm.tasks.collectAsState()
 
     val name = settings.userName.ifBlank { "کاربر عزیز" }
-    val doneCount = tasks.count { it.isDone }
+    val counts = remember(tasks) { Pair(tasks.count { it.isDone }, tasks.count { !it.isDone }) }
+    val doneCount = counts.first
+    val openCount = counts.second
     val progress = if (tasks.isEmpty()) 0f else doneCount.toFloat() / tasks.size
     val today = rememberToday()
 
@@ -152,7 +154,7 @@ fun HomeScreen(vm: NavaViewModel, onNavigate: (String) -> Unit) {
                 )
                 StatCard(
                     title = "کارهای باز",
-                    value = tasks.count { !it.isDone }.toString(),
+                    value = openCount.toString(),
                     icon = Icons.Filled.CheckCircle,
                     modifier = Modifier.weight(1f)
                 )

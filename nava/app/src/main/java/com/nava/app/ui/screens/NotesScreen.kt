@@ -76,14 +76,16 @@ fun NotesScreen(vm: NavaViewModel) {
     var pendingDelete by remember { mutableStateOf<NoteEntity?>(null) }
     var toast by remember { mutableStateOf<String?>(null) }
 
-    val categories = listOf("همه") + notes.map { it.category }.filter { it.isNotBlank() }.distinct().take(6)
-    val filtered = notes
-        .filter { category == "همه" || it.category == category }
-        .filter {
-            val q = query.trim()
-            q.isEmpty() || it.title.contains(q) || it.content.contains(q) || it.tags.contains(q) || it.category.contains(q)
-        }
-        .sortedByDescending { it.pinned }
+    val categories = remember(notes) {
+        listOf("همه") + notes.map { it.category }.filter { it.isNotBlank() }.distinct().take(6)
+    }
+    val filtered = remember(notes, query, category) {
+        val q = query.trim()
+        notes
+            .filter { category == "همه" || it.category == category }
+            .filter { q.isEmpty() || it.title.contains(q) || it.content.contains(q) || it.tags.contains(q) || it.category.contains(q) }
+            .sortedByDescending { it.pinned }
+    }
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
@@ -138,10 +140,6 @@ fun NotesScreen(vm: NavaViewModel) {
                 }
             } else {
                 items(filtered, key = { it.id }) { note ->
-                    AnimatedVisibility(
-                        visible = true,
-                        enter = fadeIn(tween(320)) + slideInVertically(initialOffsetY = { it / 10 }, animationSpec = tween(320))
-                    ) {
                     NavaGlassCard(
                         modifier = Modifier.clickable(onClickLabel = note.title) {
                             editing = note
@@ -195,7 +193,6 @@ fun NotesScreen(vm: NavaViewModel) {
                                 }
                             }
                         }
-                    }
                     }
                 }
             }
