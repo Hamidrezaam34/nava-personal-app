@@ -1,9 +1,7 @@
 package com.nava.app.ui
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -120,11 +118,6 @@ fun NavaBackground(content: @Composable () -> Unit) {
     val ui = navaUi()
     val start = if (ui.dark) Color(0xFF0B0C10) else Color(0xFFFBF9F5)
     val end = if (ui.dark) Color(0xFF11131A) else Color(0xFFF1EDE5)
-    val drift by animateFloatAsState(
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(9000), repeatMode = RepeatMode.Reverse),
-        label = "nava-bg-drift"
-    )
 
     Box(
         modifier = Modifier
@@ -133,7 +126,7 @@ fun NavaBackground(content: @Composable () -> Unit) {
     ) {
         Box(
             modifier = Modifier
-                .offset(x = 120.dp + (18.dp * drift), y = (-90).dp - (14.dp * drift))
+                .offset(x = 120.dp, y = (-90).dp)
                 .size(320.dp)
                 .clip(CircleShape)
                 .background(
@@ -145,7 +138,7 @@ fun NavaBackground(content: @Composable () -> Unit) {
         )
         Box(
             modifier = Modifier
-                .offset(x = (-140).dp - (16.dp * drift), y = 260.dp + (12.dp * drift))
+                .offset(x = (-140).dp, y = 260.dp)
                 .size(300.dp)
                 .clip(CircleShape)
                 .background(
@@ -168,14 +161,13 @@ fun NavaGlassCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val ui = navaUi()
-    val gradient = if (tint != null) listOf(tint, ui.surface2) else listOf(ui.surface, ui.surface2)
+    val cardColor = tint ?: ui.surface2
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .shadow(if (ui.dark) 16.dp else 8.dp, shape, clip = false)
-            .background(Brush.linearGradient(gradient), shape)
-            .border(1.dp, ui.line.copy(alpha = if (ui.dark) 0.8f else 0.55f), shape)
+            .background(cardColor, shape)
+            .border(1.dp, ui.line.copy(alpha = if (ui.dark) 0.7f else 0.5f), shape)
             .clip(shape)
             .padding(padding),
         content = content

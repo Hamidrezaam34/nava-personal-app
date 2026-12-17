@@ -88,26 +88,26 @@ fun NavaRoot(vm: NavaViewModel) {
                 startDestination = Dest.Home.route,
                 modifier = Modifier.padding(padding),
                 enterTransition = {
-                    fadeIn(animationSpec = tween(220)) + slideInHorizontally(
-                        animationSpec = tween(220),
+                    fadeIn(animationSpec = tween(130)) + slideInHorizontally(
+                        animationSpec = tween(130),
                         initialOffsetX = { it / 14 }
                     )
                 },
                 exitTransition = {
-                    fadeOut(animationSpec = tween(180)) + slideOutHorizontally(
-                        animationSpec = tween(180),
+                    fadeOut(animationSpec = tween(110)) + slideOutHorizontally(
+                        animationSpec = tween(110),
                         targetOffsetX = { -it / 14 }
                     )
                 },
                 popEnterTransition = {
-                    fadeIn(animationSpec = tween(220)) + slideInHorizontally(
-                        animationSpec = tween(220),
+                    fadeIn(animationSpec = tween(130)) + slideInHorizontally(
+                        animationSpec = tween(130),
                         initialOffsetX = { -it / 14 }
                     )
                 },
                 popExitTransition = {
-                    fadeOut(animationSpec = tween(180)) + slideOutHorizontally(
-                        animationSpec = tween(180),
+                    fadeOut(animationSpec = tween(110)) + slideOutHorizontally(
+                        animationSpec = tween(110),
                         targetOffsetX = { it / 14 }
                     )
                 }
@@ -134,7 +134,7 @@ private fun NavaBottomBar(nav: NavHostController, navigate: (String) -> Unit) {
             .padding(horizontal = 12.dp, vertical = 8.dp),
         shape = RoundedCornerShape(28.dp),
         color = ui.surface2.copy(alpha = 0.97f),
-        shadowElevation = 18.dp,
+        shadowElevation = 6.dp,
         tonalElevation = 0.dp
     ) {
         Row(
