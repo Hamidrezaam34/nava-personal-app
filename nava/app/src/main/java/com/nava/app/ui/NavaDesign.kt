@@ -1,7 +1,16 @@
 package com.nava.app.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -15,19 +24,22 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
@@ -105,6 +117,11 @@ fun NavaBackground(content: @Composable () -> Unit) {
     val ui = navaUi()
     val start = if (ui.dark) Color(0xFF0B0C10) else Color(0xFFFBF9F5)
     val end = if (ui.dark) Color(0xFF11131A) else Color(0xFFF1EDE5)
+    val drift by animateFloatAsState(
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(9000), repeatMode = RepeatMode.Reverse),
+        label = "nava-bg-drift"
+    )
 
     Box(
         modifier = Modifier
@@ -113,7 +130,7 @@ fun NavaBackground(content: @Composable () -> Unit) {
     ) {
         Box(
             modifier = Modifier
-                .offset(x = 120.dp, y = (-90).dp)
+                .offset(x = 120.dp + (18.dp * drift), y = (-90).dp - (14.dp * drift))
                 .size(320.dp)
                 .clip(CircleShape)
                 .background(
@@ -125,7 +142,7 @@ fun NavaBackground(content: @Composable () -> Unit) {
         )
         Box(
             modifier = Modifier
-                .offset(x = (-140).dp, y = 260.dp)
+                .offset(x = (-140).dp - (16.dp * drift), y = 260.dp + (12.dp * drift))
                 .size(300.dp)
                 .clip(CircleShape)
                 .background(
@@ -351,22 +368,134 @@ fun NavaEditorDialog(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val ui = navaUi()
-    AlertDialog(
+    Dialog(
         onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(28.dp),
-        containerColor = ui.surface2,
-        titleContentColor = ui.text,
-        textContentColor = ui.text,
-        title = {
-            Text(title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
-        },
-        text = {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                content = content
-            )
-        },
-        confirmButton = { NavaDialogButton("ذخیره", onSave, saveEnabled) },
-        dismissButton = { NavaDialogButton("انصراف", onDismiss, primary = false) }
-    )
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+    ) {
+        AnimatedVisibility(
+            visible = true,
+            enter = fadeIn(tween(180)) + scaleIn(initialScale = 0.90f, animationSpec = tween(260)) + slideInVertically(initialOffsetY = { it / 12 }, animationSpec = tween(260)),
+            exit = fadeOut(tween(140)) + scaleOut(targetScale = 0.94f, animationSpec = tween(160))
+        ) {
+            Surface(
+                shape = RoundedCornerShape(30.dp),
+                color = ui.surface2,
+                shadowElevation = 28.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .imePadding()
+            ) {
+                Column {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .background(Brush.linearGradient(listOf(ui.accent, ui.glow)))
+                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                Modifier
+                                    .size(42.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(Brush.linearGradient(listOf(ui.accent, ui.glow))),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                androidx.compose.material3.Icon(
+                                    androidx.compose.material.icons.Icons.Filled.Add,
+                                    contentDescription = null,
+                                    tint = ui.onAccent,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge, color = ui.text)
+                                Text("هر چیز خوبی از یک قدم کوچک شروع میشود", color = ui.muted, fontSize = 11.sp)
+                            }
+                        }
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                            content = content
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            NavaDialogButton("ذخیره", onSave, saveEnabled, modifier = Modifier.weight(1f))
+                            NavaDialogButton("انصراف", onDismiss, primary = false, modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun NavaConfirmDialog(
+    title: String,
+    message: String,
+    confirmLabel: String = "حذف",
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val ui = navaUi()
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+    ) {
+        AnimatedVisibility(
+            visible = true,
+            enter = fadeIn(tween(160)) + scaleIn(initialScale = 0.88f, animationSpec = tween(240)),
+            exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.94f, animationSpec = tween(150))
+        ) {
+            Surface(
+                shape = RoundedCornerShape(28.dp),
+                color = ui.surface2,
+                shadowElevation = 24.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 28.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(22.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(
+                        Modifier
+                            .size(58.dp)
+                            .clip(CircleShape)
+                            .background(ui.danger.copy(alpha = 0.14f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            androidx.compose.material.icons.Icons.Filled.Delete,
+                            contentDescription = null,
+                            tint = ui.danger,
+                            modifier = Modifier.size(26.dp)
+                        )
+                    }
+                    Text(title, color = ui.text, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                    Text(message, color = ui.muted, fontSize = 12.sp)
+                    Spacer(Modifier.height(4.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        NavaDialogButton(confirmLabel, {
+                            onConfirm()
+                            onDismiss()
+                        })
+                        NavaDialogButton("منصرف شدم", onDismiss, primary = false)
+                    }
+                }
+            }
+        }
+    }
 }
