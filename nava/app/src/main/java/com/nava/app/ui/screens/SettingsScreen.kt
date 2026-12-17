@@ -1,6 +1,7 @@
 ﻿package com.nava.app.ui.screens
 
 import android.net.Uri
+import android.view.HapticFeedbackConstants
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -45,11 +46,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nava.app.ui.NavaConfirmDialog
 import com.nava.app.ui.NavaDialogButton
 import com.nava.app.ui.NavaGlassCard
 import com.nava.app.ui.NavaSectionTitle
 import com.nava.app.ui.NavaViewModel
 import com.nava.app.ui.navaUi
+import com.nava.app.ui.rememberNavaFeedback
 import com.nava.app.ui.theme.AccentPalettes
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.text.KeyboardOptions
@@ -57,6 +60,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 @Composable
 fun SettingsScreen(vm: NavaViewModel) {
     val ui = navaUi()
+    val feedback = rememberNavaFeedback()
     val settings by vm.settings.collectAsState()
     val ctx = LocalContext.current
     val scope = rememberCoroutineScopeCompat()
@@ -64,6 +68,7 @@ fun SettingsScreen(vm: NavaViewModel) {
     var pinEnabled by remember(settings.pinEnabled) { mutableStateOf(settings.pinEnabled) }
     var pin by remember(settings.pinCode) { mutableStateOf(settings.pinCode) }
     var message by remember { mutableStateOf<String?>(null) }
+    var pendingImport by remember { mutableStateOf<Uri?>(null) }
 
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
         if (uri != null) {
@@ -75,12 +80,7 @@ fun SettingsScreen(vm: NavaViewModel) {
         }
     }
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        if (uri != null) {
-            scope.launch {
-                val json = ctx.contentResolver.openInputStream(uri)?.bufferedReader()?.readText() ?: ""
-                vm.importBackup(json) { ok -> message = if (ok) "اطلاعات بازیابی شد." else "فایل پشتیبان نامعتبر است." }
-            }
-        }
+        if (uri != null) pendingImport = uri
     }
 
     LazyColumn(
@@ -172,6 +172,22 @@ fun SettingsScreen(vm: NavaViewModel) {
                         }
                     }
                 }
+                Spacer(Modifier.height(18.dp))
+                Text("صدای لمس", color = ui.muted, fontSize = 12.sp)
+                Spacer(Modifier.height(6.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("کلیک نرم", color = ui.text, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                        Text("صدای سبک هنگام لمس دکمهها", color = ui.muted, fontSize = 11.sp)
+                    }
+                    Switch(
+                        checked = settings.soundEnabled,
+                        onCheckedChange = {
+                            vm.setSound(it)
+                            feedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                        }
+                    )
+                }
             }
         }
 
@@ -247,6 +263,23 @@ fun SettingsScreen(vm: NavaViewModel) {
                 }
             }
         }
+    }
+
+    pendingImport?.let { uri ->
+        NavaConfirmDialog(
+            title = "بازیابی اطلاعات؟",
+            message = "دادههای فعلی با فایل پشتیبان جایگزین میشوند. مطمئن هستید؟",
+            confirmLabel = "بازیابی",
+            onConfirm = {
+                feedback(HapticFeedbackConstants.LONG_PRESS)
+                scope.launch {
+                    val json = ctx.contentResolver.openInputStream(uri)?.bufferedReader()?.readText() ?: ""
+                    vm.importBackup(json) { ok -> message = if (ok) "اطلاعات بازیابی شد." else "فایل پشتیبان نامعتبر است." }
+                }
+                pendingImport = null
+            },
+            onDismiss = { pendingImport = null }
+        )
     }
 }
 

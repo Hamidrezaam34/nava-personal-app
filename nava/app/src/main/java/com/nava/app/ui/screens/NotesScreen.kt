@@ -1,5 +1,6 @@
 ﻿package com.nava.app.ui.screens
 
+import android.view.HapticFeedbackConstants
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -7,7 +8,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,6 +40,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -62,20 +63,32 @@ import com.nava.app.ui.NavaGlassCard
 import com.nava.app.ui.NavaPill
 import com.nava.app.ui.NavaSectionTitle
 import com.nava.app.ui.NavaViewModel
+import com.nava.app.ui.animatedCountInt
+import com.nava.app.ui.navaPress
 import com.nava.app.ui.navaUi
+import com.nava.app.ui.rememberNavaFeedback
 import com.nava.app.util.formatDate
 
 @Composable
-fun NotesScreen(vm: NavaViewModel) {
+fun NotesScreen(vm: NavaViewModel, startAdd: Boolean = false) {
     val ui = navaUi()
+    val feedback = rememberNavaFeedback()
     val notes by vm.notes.collectAsState()
     var query by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("همه") }
-    var showEditor by remember { mutableStateOf(false) }
+    var showEditor by remember { mutableStateOf(startAdd) }
     var editing by remember { mutableStateOf<NoteEntity?>(null) }
     var pendingDelete by remember { mutableStateOf<NoteEntity?>(null) }
     var toast by remember { mutableStateOf<String?>(null) }
 
+    LaunchedEffect(startAdd) {
+        if (startAdd) {
+            editing = null
+            showEditor = true
+        }
+    }
+
+    val noteCount = animatedCountInt(notes.size)
     val categories = remember(notes) {
         listOf("همه") + notes.map { it.category }.filter { it.isNotBlank() }.distinct().take(6)
     }
@@ -99,7 +112,7 @@ fun NotesScreen(vm: NavaViewModel) {
                         Text("یادداشت‌ها", color = ui.text, fontSize = 26.sp, fontWeight = FontWeight.Bold)
                         Text("افکارت را اینجا نگه دار", color = ui.muted, fontSize = 12.sp)
                     }
-                    NavaPill("${notes.size} یادداشت", ui.accent)
+                    NavaPill("$noteCount یادداشت", ui.accent)
                 }
             }
 
@@ -123,7 +136,10 @@ fun NotesScreen(vm: NavaViewModel) {
                     categories.forEach { cat ->
                         FilterChip(
                             selected = category == cat,
-                            onClick = { category = cat },
+                            onClick = {
+                                feedback(HapticFeedbackConstants.CLOCK_TICK)
+                                category = cat
+                            },
                             label = { Text(cat, fontSize = 12.sp) }
                         )
                     }
@@ -141,7 +157,8 @@ fun NotesScreen(vm: NavaViewModel) {
             } else {
                 items(filtered, key = { it.id }) { note ->
                     NavaGlassCard(
-                        modifier = Modifier.clickable(onClickLabel = note.title) {
+                        modifier = Modifier.navaPress(onClickLabel = note.title) {
+                            feedback(HapticFeedbackConstants.VIRTUAL_KEY)
                             editing = note
                             showEditor = true
                         },
@@ -173,7 +190,10 @@ fun NotesScreen(vm: NavaViewModel) {
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1f)
                                     )
-                                    IconButton(onClick = { pendingDelete = note }, modifier = Modifier.size(32.dp)) {
+                                    IconButton(onClick = {
+                                        feedback(HapticFeedbackConstants.LONG_PRESS)
+                                        pendingDelete = note
+                                    }, modifier = Modifier.size(32.dp)) {
                                         Icon(Icons.Filled.Delete, null, tint = ui.danger, modifier = Modifier.size(17.dp))
                                     }
                                 }
@@ -216,7 +236,11 @@ fun NotesScreen(vm: NavaViewModel) {
         NavaFab(
             text = "یادداشت جدید",
             icon = Icons.Filled.Add,
-            onClick = { editing = null; showEditor = true },
+            onClick = {
+                feedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                editing = null
+                showEditor = true
+            },
             modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)
         )
     }
@@ -226,6 +250,7 @@ fun NotesScreen(vm: NavaViewModel) {
             initial = editing,
             onDismiss = { showEditor = false },
             onSave = {
+                feedback(HapticFeedbackConstants.CONFIRM)
                 vm.saveNote(it)
                 showEditor = false
                 toast = if (editing == null) "یادداشت جدید ثبت شد ✨" else "یادداشت بهروز شد ✨"
@@ -236,7 +261,12 @@ fun NotesScreen(vm: NavaViewModel) {
         NavaConfirmDialog(
             title = "حذف یادداشت؟",
             message = "یادداشت «${note.title.ifBlank { "بدون عنوان" }}» پاک میشود. مطمئن هستید؟",
-            onConfirm = { vm.deleteNote(note); toast = "یادداشت حذف شد" },
+            onConfirm = {
+                feedback(HapticFeedbackConstants.LONG_PRESS)
+                vm.deleteNote(note)
+                pendingDelete = null
+                toast = "یادداشت حذف شد"
+            },
             onDismiss = { pendingDelete = null }
         )
     }
