@@ -235,15 +235,30 @@ fun PinLockScreen(onUnlock: (String) -> Boolean) {
                                             }
                                             else -> {
                                                 if (pin.length < 4) {
-                                                    haptic(HapticFeedbackConstants.KEYBOARD_TAP)
-                                                    pin += key.digitToIntOrNull()?.toString() ?: ""
-                                                    error = null
-                                                    if (pin.length == 4) {
-                                                        val ok = onUnlock(pin)
-                                                        if (ok) {
-                                                            haptic(HapticFeedbackConstants.CONFIRM)
-                                                        } else {
-                                                            triggerError()
+                                                    val digit = when (key) {
+                                                        "۰" -> "0"
+                                                        "۱" -> "1"
+                                                        "۲" -> "2"
+                                                        "۳" -> "3"
+                                                        "۴" -> "4"
+                                                        "۵" -> "5"
+                                                        "۶" -> "6"
+                                                        "۷" -> "7"
+                                                        "۸" -> "8"
+                                                        "۹" -> "9"
+                                                        else -> null
+                                                    }
+                                                    if (digit != null) {
+                                                        haptic(HapticFeedbackConstants.KEYBOARD_TAP)
+                                                        pin += digit
+                                                        error = null
+                                                        if (pin.length == 4) {
+                                                            val ok = onUnlock(pin)
+                                                            if (ok) {
+                                                                haptic(HapticFeedbackConstants.CONFIRM)
+                                                            } else {
+                                                                triggerError()
+                                                            }
                                                         }
                                                     }
                                                 }
