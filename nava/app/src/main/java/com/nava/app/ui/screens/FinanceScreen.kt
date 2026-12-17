@@ -1,5 +1,11 @@
 ﻿package com.nava.app.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -24,6 +30,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.TrendingDown
 import androidx.compose.material.icons.filled.TrendingUp
@@ -51,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nava.app.data.AccountEntity
 import com.nava.app.data.TransactionEntity
+import com.nava.app.ui.NavaConfirmDialog
 import com.nava.app.ui.NavaEditorDialog
 import com.nava.app.ui.NavaEmptyState
 import com.nava.app.ui.NavaFab
@@ -72,6 +80,9 @@ fun FinanceScreen(vm: NavaViewModel) {
     var editingTx by remember { mutableStateOf<TransactionEntity?>(null) }
     var editingAccount by remember { mutableStateOf<AccountEntity?>(null) }
     var filterAccountId by remember { mutableStateOf<Long?>(null) }
+    var pendingDeleteTx by remember { mutableStateOf<TransactionEntity?>(null) }
+    var pendingDeleteAccount by remember { mutableStateOf<AccountEntity?>(null) }
+    var toast by remember { mutableStateOf<String?>(null) }
 
     val filtered = txs.filter { filterAccountId == null || it.accountId == filterAccountId }
         .sortedByDescending { it.date }
@@ -164,6 +175,10 @@ fun FinanceScreen(vm: NavaViewModel) {
                 }
             }
             items(accounts, key = { "a${it.id}" }) { acc ->
+                AnimatedVisibility(
+                    visible = true,
+                    enter = fadeIn(tween(300)) + slideInVertically(initialOffsetY = { it / 12 }, animationSpec = tween(300))
+                ) {
                 NavaGlassCard(
                     padding = 12.dp,
                     modifier = Modifier.clickable(onClickLabel = acc.name) {
@@ -193,10 +208,11 @@ fun FinanceScreen(vm: NavaViewModel) {
                         IconButton(onClick = { editingAccount = acc; showAccountEditor = true }, modifier = Modifier.size(32.dp)) {
                             Text("ویرایش", color = ui.accent, fontSize = 11.sp)
                         }
-                        IconButton(onClick = { vm.deleteAccount(acc) }, modifier = Modifier.size(32.dp)) {
-                            Icon(Icons.Filled.Delete, null, tint = ui.muted, modifier = Modifier.size(17.dp))
+                        IconButton(onClick = { pendingDeleteAccount = acc }, modifier = Modifier.size(32.dp)) {
+                            Icon(Icons.Filled.Delete, null, tint = ui.danger, modifier = Modifier.size(17.dp))
                         }
                     }
+                }
                 }
             }
 
@@ -213,6 +229,10 @@ fun FinanceScreen(vm: NavaViewModel) {
                     val accName = accounts.find { it.id == tx.accountId }?.name ?: "حساب"
                     val isIncome = tx.type == "درآمد"
                     val amountColor = if (isIncome) ui.success else ui.danger
+                    AnimatedVisibility(
+                        visible = true,
+                        enter = fadeIn(tween(300)) + slideInVertically(initialOffsetY = { it / 12 }, animationSpec = tween(300))
+                    ) {
                     NavaGlassCard(
                         padding = 13.dp,
                         modifier = Modifier.clickable(onClickLabel = tx.category) {
@@ -245,12 +265,28 @@ fun FinanceScreen(vm: NavaViewModel) {
                             }
                             Column(horizontalAlignment = Alignment.End) {
                                 Text(tomans(tx.amount), color = amountColor, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                IconButton(onClick = { vm.deleteTx(tx) }, modifier = Modifier.size(28.dp)) {
-                                    Icon(Icons.Filled.Delete, null, tint = ui.muted, modifier = Modifier.size(15.dp))
+                                IconButton(onClick = { pendingDeleteTx = tx }, modifier = Modifier.size(28.dp)) {
+                                    Icon(Icons.Filled.Delete, null, tint = ui.danger, modifier = Modifier.size(15.dp))
                                 }
                             }
                         }
                     }
+                    }
+                }
+            }
+        }
+
+        AnimatedVisibility(
+            visible = toast != null,
+            enter = fadeIn(tween(180)) + slideInVertically(initialOffsetY = { it / 6 }, animationSpec = tween(220)),
+            exit = fadeOut(tween(140)) + slideOutVertically(targetOffsetY = { it / 6 }, animationSpec = tween(160)),
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 102.dp)
+        ) {
+            NavaGlassCard(padding = 12.dp) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.CheckCircle, null, tint = ui.success, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(toast ?: "", color = ui.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -293,14 +329,38 @@ fun FinanceScreen(vm: NavaViewModel) {
             initial = editingTx,
             accounts = accounts,
             onDismiss = { showTxEditor = false },
-            onSave = { vm.saveTx(it); showTxEditor = false }
+            onSave = {
+                vm.saveTx(it)
+                showTxEditor = false
+                toast = if (editingTx == null) "تراکنش ثبت شد ✨" else "تراکنش بهروز شد ✨"
+            }
         )
     }
     if (showAccountEditor) {
         AccountEditorDialog(
             initial = editingAccount,
             onDismiss = { showAccountEditor = false },
-            onSave = { vm.saveAccount(it); showAccountEditor = false }
+            onSave = {
+                vm.saveAccount(it)
+                showAccountEditor = false
+                toast = if (editingAccount == null) "حساب جدید ساخته شد ✨" else "حساب بهروز شد ✨"
+            }
+        )
+    }
+    pendingDeleteTx?.let { tx ->
+        NavaConfirmDialog(
+            title = "حذف تراکنش؟",
+            message = "تراکنش «${tx.category.ifBlank { "عمومی" }}» پاک میشود. مطمئن هستید؟",
+            onConfirm = { vm.deleteTx(tx); toast = "تراکنش حذف شد" },
+            onDismiss = { pendingDeleteTx = null }
+        )
+    }
+    pendingDeleteAccount?.let { acc ->
+        NavaConfirmDialog(
+            title = "حذف حساب؟",
+            message = "حساب «${acc.name}» و تراکنشهای مرتبط پاک میشوند. مطمئن هستید؟",
+            onConfirm = { vm.deleteAccount(acc); toast = "حساب حذف شد" },
+            onDismiss = { pendingDeleteAccount = null }
         )
     }
 }

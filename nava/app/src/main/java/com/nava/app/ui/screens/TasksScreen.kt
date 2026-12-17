@@ -2,6 +2,12 @@
 
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -51,6 +57,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nava.app.data.TaskEntity
+import com.nava.app.ui.NavaConfirmDialog
 import com.nava.app.ui.NavaEditorDialog
 import com.nava.app.ui.NavaEmptyState
 import com.nava.app.ui.NavaFab
@@ -71,6 +78,8 @@ fun TasksScreen(vm: NavaViewModel) {
     var filter by remember { mutableStateOf("همه") }
     var showEditor by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<TaskEntity?>(null) }
+    var pendingDelete by remember { mutableStateOf<TaskEntity?>(null) }
+    var toast by remember { mutableStateOf<String?>(null) }
 
     val done = tasks.count { it.isDone }
     val progress = if (tasks.isEmpty()) 0f else done.toFloat() / tasks.size
@@ -154,6 +163,10 @@ fun TasksScreen(vm: NavaViewModel) {
                 }
             } else {
                 items(filtered, key = { it.id }) { task ->
+                    AnimatedVisibility(
+                        visible = true,
+                        enter = fadeIn(tween(320)) + slideInVertically(initialOffsetY = { it / 10 }, animationSpec = tween(320))
+                    ) {
                     NavaGlassCard(
                         modifier = Modifier.clickable(onClickLabel = task.title) {
                             editing = task
@@ -193,11 +206,27 @@ fun TasksScreen(vm: NavaViewModel) {
                                     }
                                 }
                             }
-                            IconButton(onClick = { vm.deleteTask(task) }, modifier = Modifier.size(32.dp)) {
-                                Icon(Icons.Filled.Delete, null, tint = ui.muted, modifier = Modifier.size(17.dp))
+                            IconButton(onClick = { pendingDelete = task }, modifier = Modifier.size(32.dp)) {
+                                Icon(Icons.Filled.Delete, null, tint = ui.danger, modifier = Modifier.size(17.dp))
                             }
                         }
                     }
+                    }
+                }
+            }
+        }
+
+        AnimatedVisibility(
+            visible = toast != null,
+            enter = fadeIn(tween(180)) + slideInVertically(initialOffsetY = { it / 6 }, animationSpec = tween(220)),
+            exit = fadeOut(tween(140)) + slideOutVertically(targetOffsetY = { it / 6 }, animationSpec = tween(160)),
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 92.dp)
+        ) {
+            NavaGlassCard(padding = 12.dp) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.CheckCircle, null, tint = ui.success, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(toast ?: "", color = ui.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -214,7 +243,19 @@ fun TasksScreen(vm: NavaViewModel) {
         TaskEditorDialog(
             initial = editing,
             onDismiss = { showEditor = false },
-            onSave = { vm.saveTask(it); showEditor = false }
+            onSave = {
+                vm.saveTask(it)
+                showEditor = false
+                toast = if (editing == null) "کار جدید اضافه شد ✨" else "کار بهروز شد ✨"
+            }
+        )
+    }
+    pendingDelete?.let { task ->
+        NavaConfirmDialog(
+            title = "حذف کار؟",
+            message = "کار «${task.title.ifBlank { "بدون عنوان" }}» پاک میشود. مطمئن هستید؟",
+            onConfirm = { vm.deleteTask(task); toast = "کار حذف شد" },
+            onDismiss = { pendingDelete = null }
         )
     }
 }

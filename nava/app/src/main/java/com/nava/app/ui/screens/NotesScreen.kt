@@ -1,5 +1,11 @@
 ﻿package com.nava.app.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -22,6 +28,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Note
 import androidx.compose.material.icons.filled.PushPin
@@ -47,6 +54,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nava.app.data.NoteEntity
+import com.nava.app.ui.NavaConfirmDialog
 import com.nava.app.ui.NavaEditorDialog
 import com.nava.app.ui.NavaEmptyState
 import com.nava.app.ui.NavaFab
@@ -65,6 +73,8 @@ fun NotesScreen(vm: NavaViewModel) {
     var category by remember { mutableStateOf("همه") }
     var showEditor by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<NoteEntity?>(null) }
+    var pendingDelete by remember { mutableStateOf<NoteEntity?>(null) }
+    var toast by remember { mutableStateOf<String?>(null) }
 
     val categories = listOf("همه") + notes.map { it.category }.filter { it.isNotBlank() }.distinct().take(6)
     val filtered = notes
@@ -128,6 +138,10 @@ fun NotesScreen(vm: NavaViewModel) {
                 }
             } else {
                 items(filtered, key = { it.id }) { note ->
+                    AnimatedVisibility(
+                        visible = true,
+                        enter = fadeIn(tween(320)) + slideInVertically(initialOffsetY = { it / 10 }, animationSpec = tween(320))
+                    ) {
                     NavaGlassCard(
                         modifier = Modifier.clickable(onClickLabel = note.title) {
                             editing = note
@@ -161,8 +175,8 @@ fun NotesScreen(vm: NavaViewModel) {
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1f)
                                     )
-                                    IconButton(onClick = { vm.deleteNote(note) }, modifier = Modifier.size(32.dp)) {
-                                        Icon(Icons.Filled.Delete, null, tint = ui.muted, modifier = Modifier.size(17.dp))
+                                    IconButton(onClick = { pendingDelete = note }, modifier = Modifier.size(32.dp)) {
+                                        Icon(Icons.Filled.Delete, null, tint = ui.danger, modifier = Modifier.size(17.dp))
                                     }
                                 }
                                 if (note.content.isNotBlank()) {
@@ -182,6 +196,22 @@ fun NotesScreen(vm: NavaViewModel) {
                             }
                         }
                     }
+                    }
+                }
+            }
+        }
+
+        AnimatedVisibility(
+            visible = toast != null,
+            enter = fadeIn(tween(180)) + slideInVertically(initialOffsetY = { it / 6 }, animationSpec = tween(220)),
+            exit = fadeOut(tween(140)) + slideOutVertically(targetOffsetY = { it / 6 }, animationSpec = tween(160)),
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 92.dp)
+        ) {
+            NavaGlassCard(padding = 12.dp) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.CheckCircle, null, tint = ui.success, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(toast ?: "", color = ui.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -198,7 +228,19 @@ fun NotesScreen(vm: NavaViewModel) {
         NoteEditorDialog(
             initial = editing,
             onDismiss = { showEditor = false },
-            onSave = { vm.saveNote(it); showEditor = false }
+            onSave = {
+                vm.saveNote(it)
+                showEditor = false
+                toast = if (editing == null) "یادداشت جدید ثبت شد ✨" else "یادداشت بهروز شد ✨"
+            }
+        )
+    }
+    pendingDelete?.let { note ->
+        NavaConfirmDialog(
+            title = "حذف یادداشت؟",
+            message = "یادداشت «${note.title.ifBlank { "بدون عنوان" }}» پاک میشود. مطمئن هستید؟",
+            onConfirm = { vm.deleteNote(note); toast = "یادداشت حذف شد" },
+            onDismiss = { pendingDelete = null }
         )
     }
 }
