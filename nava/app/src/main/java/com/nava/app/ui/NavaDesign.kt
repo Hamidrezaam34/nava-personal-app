@@ -31,6 +31,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.MaterialTheme
@@ -407,8 +410,8 @@ fun NavaEditorDialog(
                                     .background(Brush.linearGradient(listOf(ui.accent, ui.glow))),
                                 contentAlignment = Alignment.Center
                             ) {
-                                androidx.compose.material3.Icon(
-                                    androidx.compose.material.icons.Icons.Filled.Add,
+                                Icon(
+                                    Icons.Filled.Add,
                                     contentDescription = null,
                                     tint = ui.onAccent,
                                     modifier = Modifier.size(22.dp)
@@ -478,7 +481,7 @@ fun NavaConfirmDialog(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            androidx.compose.material.icons.Icons.Filled.Delete,
+                            Icons.Filled.Delete,
                             contentDescription = null,
                             tint = ui.danger,
                             modifier = Modifier.size(26.dp)
