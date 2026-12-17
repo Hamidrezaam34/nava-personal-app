@@ -298,17 +298,21 @@ private fun SwipeTaskCard(
     onToggle: () -> Unit,
     onDeleteRequest: () -> Unit
 ) {
-    val dismissState = rememberSwipeToDismissBoxState()
-    LaunchedEffect(dismissState.settledValue) {
-        if (dismissState.settledValue != SwipeToDismissBoxValue.Settled) {
-            when (dismissState.dismissDirection) {
-                SwipeToDismissBoxValue.EndToStart -> onToggle()
-                SwipeToDismissBoxValue.StartToEnd -> onDeleteRequest()
-                SwipeToDismissBoxValue.Settled -> Unit
+    val dismissState = rememberSwipeToDismissBoxState(
+        confirmValueChange = { value ->
+            when (value) {
+                SwipeToDismissBoxValue.EndToStart -> {
+                    onToggle()
+                    false
+                }
+                SwipeToDismissBoxValue.StartToEnd -> {
+                    onDeleteRequest()
+                    false
+                }
+                SwipeToDismissBoxValue.Settled -> false
             }
-            runCatching { dismissState.reset() }
         }
-    }
+    )
 
     SwipeToDismissBox(
         state = dismissState,

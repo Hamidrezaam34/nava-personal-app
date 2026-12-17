@@ -1,17 +1,15 @@
 ﻿package com.nava.app.ui.screens
 
 import android.view.HapticFeedbackConstants
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -21,15 +19,20 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Backspace
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -45,206 +49,261 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.nava.app.ui.navaUi
-import com.nava.app.ui.rememberNavaFeedback
+import com.nava.app.ui.NavaBackground
+import com.nava.app.ui.navaPress
+import com.nava.app.ui.rememberNavaHaptic
 import kotlinx.coroutines.launch
 
 @Composable
 fun PinLockScreen(onUnlock: (String) -> Boolean) {
-    val ui = navaUi()
-    val feedback = rememberNavaFeedback()
-    val scope = rememberCoroutineScope()
     var pin by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf(false) }
-    var entered by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val haptic = rememberNavaHaptic()
+    val scope = rememberCoroutineScope()
     val shake = remember { Animatable(0f) }
-    val logoScale by animateFloatAsState(
-        targetValue = if (entered) 1f else 0.86f,
-        animationSpec = tween(420, easing = FastOutSlowInEasing),
-        label = "pin-logo"
+    val infinite = rememberInfiniteTransition(label = "pin")
+    val glow by infinite.animateFloat(
+        initialValue = 0.35f,
+        targetValue = 0.75f,
+        animationSpec = infiniteRepeatable(tween(2200, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "glow"
+    )
+    val pulse by infinite.animateFloat(
+        initialValue = 1f,
+        targetValue = 1.05f,
+        animationSpec = infiniteRepeatable(tween(1800, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "pulse"
     )
 
-    LaunchedEffect(Unit) { entered = true }
-
     fun triggerError() {
-        error = true
-        pin = ""
-        feedback(HapticFeedbackConstants.REJECT)
+        haptic(HapticFeedbackConstants.REJECT)
+        error = "رمز درست نبود، دوباره تلاش کن"
         scope.launch {
             shake.snapTo(0f)
-            listOf(18f, -16f, 12f, -10f, 6f, -4f, 0f).forEach {
-                shake.animateTo(it, tween(45, easing = FastOutSlowInEasing))
+            listOf(-14f, 12f, -9f, 7f, -4f, 0f).forEach {
+                shake.animateTo(it, tween(45))
             }
+            pin = ""
         }
     }
 
-    fun submit() {
-        if (pin.length == 4) {
-            if (!onUnlock(pin)) triggerError() else feedback(HapticFeedbackConstants.CONFIRM)
-        }
-    }
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Brush.linearGradient(listOf(Color(0xFF090A0E), ui.deep, ui.accent.copy(alpha = 0.75f)))),
-        contentAlignment = Alignment.Center
-    ) {
+    NavaBackground {
         Box(
             Modifier
-                .offset(x = (-110).dp, y = (-260).dp)
-                .size(320.dp)
-                .clip(CircleShape)
-                .background(Brush.radialGradient(listOf(ui.glow.copy(alpha = 0.22f), Color.Transparent)))
-        )
-        Box(
-            Modifier
-                .offset(x = 140.dp, y = 280.dp)
-                .size(260.dp)
-                .clip(CircleShape)
-                .background(Brush.radialGradient(listOf(ui.accent.copy(alpha = 0.28f), Color.Transparent)))
-        )
-
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier
-                .padding(22.dp)
-                .offset(x = shake.value.dp)
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color(0xFF17110A), Color(0xFF241A10), Color(0xFF120E0A))
+                    )
+                )
         ) {
             Box(
                 Modifier
-                    .size(84.dp)
-                    .graphicsLayer { scaleX = logoScale; scaleY = logoScale }
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(Brush.linearGradient(listOf(ui.accent, ui.glow))),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("ن", color = ui.onAccent, fontSize = 36.sp, fontWeight = FontWeight.Bold)
-            }
-            Spacer(Modifier.height(14.dp))
-            Text("نوا", color = Color(0xFFF8F6F1), fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
-            Text("فضای امن و شخصی شما", color = Color(0xFFD8D3C8), fontSize = 12.sp)
-            Spacer(Modifier.height(20.dp))
-
+                    .offset(x = 190.dp, y = (-70).dp)
+                    .size(240.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFFD4A853).copy(alpha = 0.10f * glow))
+            )
             Box(
                 Modifier
-                    .clip(RoundedCornerShape(30.dp))
-                    .background(ui.surface.copy(alpha = 0.92f))
-                    .border(1.dp, ui.line.copy(alpha = 0.7f), RoundedCornerShape(30.dp))
-                    .padding(horizontal = 22.dp, vertical = 24.dp)
+                    .offset(x = (-50).dp, y = 560.dp)
+                    .size(220.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFFF0D48A).copy(alpha = 0.08f * glow))
+            )
+            Box(
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 54.dp)
+                    .width(90.dp)
+                    .height(3.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Brush.horizontalGradient(listOf(Color.Transparent, Color(0xFFD4A853).copy(alpha = 0.7f), Color.Transparent)))
+            )
+
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 28.dp, vertical = 24.dp)
+                    .graphicsLayer { translationX = shake.value },
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("رمز ورود را وارد کنید", color = ui.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(16.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        repeat(4) { index ->
-                            val filled = index < pin.length
-                            val dotScale by animateFloatAsState(
-                                targetValue = if (filled) 1.15f else 1f,
-                                animationSpec = tween(160),
-                                label = "pin-dot-$index"
+                Spacer(Modifier.height(44.dp))
+                Box(
+                    Modifier
+                        .size(118.dp)
+                        .scale(pulse)
+                        .clip(CircleShape)
+                        .background(
+                            Brush.radialGradient(
+                                listOf(Color(0xFFD4A853).copy(alpha = 0.30f), Color(0xFFD4A853).copy(alpha = 0.05f), Color.Transparent)
                             )
-                            Box(
-                                Modifier
-                                    .size(14.dp)
-                                    .graphicsLayer { scaleX = dotScale; scaleY = dotScale }
-                                    .clip(CircleShape)
-                                    .background(
-                                        if (filled) Brush.linearGradient(listOf(ui.accent, ui.glow))
-                                        else Brush.linearGradient(listOf(ui.line, ui.line))
-                                    )
-                            )
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        Modifier
+                            .size(96.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.04f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            Modifier
+                                .size(76.dp)
+                                .clip(CircleShape)
+                                .background(Brush.linearGradient(listOf(Color(0xFFF2D98A), Color(0xFFD4A853)))),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Filled.Lock, contentDescription = null, tint = Color(0xFF2A1B05), modifier = Modifier.size(30.dp))
                         }
                     }
-                    AnimatedVisibility(
-                        visible = error,
-                        enter = fadeIn(tween(120)) + scaleIn(initialScale = 0.95f),
-                        exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.95f)
-                    ) {
-                        Text(
-                            "رمز اشتباه است، دوباره تلاش کنید",
-                            color = ui.danger,
-                            fontSize = 11.sp,
-                            modifier = Modifier.padding(top = 10.dp)
+                }
+
+                Spacer(Modifier.height(18.dp))
+                Text("نوا", color = Color(0xFFF6D98A), fontSize = 34.sp, fontWeight = FontWeight.ExtraBold)
+                Spacer(Modifier.height(8.dp))
+                Text("خوش برگشتی", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(6.dp))
+                Text("رمز ۴ رقمی خود را وارد کن", color = Color.White.copy(alpha = 0.68f), fontSize = 13.sp)
+                Spacer(Modifier.height(10.dp))
+                Box(
+                    Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(Color.White.copy(alpha = 0.08f))
+                        .padding(horizontal = 14.dp, vertical = 7.dp)
+                ) {
+                    Text("فضای شخصی و امن تو", color = Color(0xFFF0D48A), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                }
+
+                Spacer(Modifier.height(24.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    repeat(4) { i ->
+                        val filled = i < pin.length
+                        val dotScale by animateFloatAsState(
+                            targetValue = if (filled) 1.1f else 1f,
+                            animationSpec = tween(180),
+                            label = "dot$i"
+                        )
+                        Box(
+                            Modifier
+                                .size(16.dp)
+                                .scale(dotScale)
+                                .clip(CircleShape)
+                                .background(
+                                    if (filled) Brush.linearGradient(listOf(Color(0xFFF6D98A), Color(0xFFD4A853)))
+                                    else Brush.linearGradient(listOf(Color.White.copy(alpha = 0.14f), Color.White.copy(alpha = 0.08f)))
+                                )
                         )
                     }
-                    Spacer(Modifier.height(12.dp))
+                }
 
-                    val keys = listOf(
-                        listOf("1", "2", "3"),
-                        listOf("4", "5", "6"),
-                        listOf("7", "8", "9"),
-                        listOf("پاک", "0", "ورود")
-                    )
+                Spacer(Modifier.height(14.dp))
+                Box(Modifier.height(24.dp), contentAlignment = Alignment.Center) {
+                    if (error != null) {
+                        Text(error!!, color = Color(0xFFFFA7A0), fontSize = 12.sp, textAlign = TextAlign.Center)
+                    }
+                }
+
+                Spacer(Modifier.height(10.dp))
+
+                val keys = listOf(
+                    listOf("۱", "۲", "۳"),
+                    listOf("۴", "۵", "۶"),
+                    listOf("۷", "۸", "۹"),
+                    listOf("پاک", "۰", "⌫")
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     keys.forEach { row ->
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier.padding(vertical = 5.dp)
-                        ) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)) {
                             row.forEach { key ->
-                                val isAction = key == "ورود"
-                                val interaction = remember { MutableInteractionSource() }
-                                val pressed by interaction.collectIsPressedAsState()
-                                val scale by animateFloatAsState(
-                                    targetValue = if (pressed) 0.94f else 1f,
-                                    animationSpec = tween(90),
-                                    label = "pin-key-$key"
-                                )
-                                Box(
-                                    modifier = Modifier
-                                        .size(width = 74.dp, height = 52.dp)
-                                        .graphicsLayer { scaleX = scale; scaleY = scale }
-                                        .clip(RoundedCornerShape(18.dp))
-                                        .background(
-                                            if (isAction) Brush.linearGradient(listOf(ui.accent, ui.glow))
-                                            else Brush.linearGradient(
-                                                listOf(
-                                                    ui.surface2,
-                                                    if (ui.dark) Color(0xFF232732) else Color(0xFFF1EEE8)
-                                                )
-                                            )
-                                        )
-                                        .border(
-                                            1.dp,
-                                            if (isAction) Color.Transparent else ui.line.copy(alpha = 0.6f),
-                                            RoundedCornerShape(18.dp)
-                                        )
-                                        .clickable(interactionSource = interaction, indication = null) {
-                                            when (key) {
-                                                "پاک" -> {
-                                                    if (pin.isNotEmpty()) pin = pin.dropLast(1)
-                                                    error = false
-                                                    feedback(HapticFeedbackConstants.CLOCK_TICK)
+                                PinKey(
+                                    label = key,
+                                    onClick = {
+                                        when (key) {
+                                            "پاک" -> {
+                                                if (pin.isNotEmpty()) {
+                                                    haptic(HapticFeedbackConstants.CLOCK_TICK)
+                                                    pin = pin.dropLast(1)
+                                                    error = null
                                                 }
-                                                "ورود" -> {
-                                                    feedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                                                    submit()
-                                                }
-                                                else -> {
-                                                    if (pin.length < 4) {
-                                                        pin += key
-                                                        error = false
-                                                        feedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                                                        if (pin.length == 4) submit()
+                                            }
+                                            "⌫" -> {
+                                                pin = ""
+                                                error = null
+                                                haptic(HapticFeedbackConstants.CLOCK_TICK)
+                                            }
+                                            else -> {
+                                                if (pin.length < 4) {
+                                                    haptic(HapticFeedbackConstants.KEYBOARD_TAP)
+                                                    pin += key.digitToIntOrNull()?.toString() ?: ""
+                                                    error = null
+                                                    if (pin.length == 4) {
+                                                        val ok = onUnlock(pin)
+                                                        if (ok) {
+                                                            haptic(HapticFeedbackConstants.CONFIRM)
+                                                        } else {
+                                                            triggerError()
+                                                        }
                                                     }
                                                 }
                                             }
-                                        },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        key,
-                                        color = if (isAction) ui.onAccent else ui.text,
-                                        fontSize = if (isAction) 14.sp else 18.sp,
-                                        fontWeight = if (isAction) FontWeight.Bold else FontWeight.Medium,
-                                        textAlign = TextAlign.Center
-                                    )
-                                }
+                                        }
+                                    }
+                                )
                             }
                         }
                     }
                 }
+
+                Spacer(Modifier.weight(1f))
+                Text("برای ورود، فقط رمز خودت را لمس کن", color = Color.White.copy(alpha = 0.42f), fontSize = 11.sp)
+                Spacer(Modifier.height(8.dp))
             }
+        }
+    }
+}
+
+@Composable
+private fun PinKey(label: String, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) 0.94f else 1f, animationSpec = tween(120), label = "keyScale")
+    val bg = when (label) {
+        "پاک", "⌫" -> Color.White.copy(alpha = 0.06f)
+        else -> Color.White.copy(alpha = 0.10f)
+    }
+    val border = when (label) {
+        "پاک", "⌫" -> Color.White.copy(alpha = 0.08f)
+        else -> Color(0xFFD4A853).copy(alpha = 0.12f)
+    }
+
+    Box(
+        modifier = Modifier
+            .size(width = 84.dp, height = 68.dp)
+            .scale(scale)
+            .clip(RoundedCornerShape(22.dp))
+            .background(bg)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            Modifier
+                .matchParentSize()
+                .clip(RoundedCornerShape(22.dp))
+                .background(Color.Transparent)
+        )
+        Box(
+            Modifier
+                .matchParentSize()
+                .padding(1.dp)
+                .clip(RoundedCornerShape(21.dp))
+                .background(border.copy(alpha = 0.0f))
+        )
+        when (label) {
+            "⌫" -> Icon(Icons.AutoMirrored.Filled.Backspace, contentDescription = "پاک کردن", tint = Color(0xFFF0D48A), modifier = Modifier.size(22.dp))
+            "پاک" -> Text(label, color = Color.White.copy(alpha = 0.82f), fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            else -> Text(label, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }
